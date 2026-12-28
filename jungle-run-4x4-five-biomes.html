@@ -196,6 +196,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button class="trackCard" data-track="delta">
    <svg class="trackArt" viewBox="0 0 640 220" role="img" aria-label="Aerial map of mangrove wetlands with a winding causeway"><defs><linearGradient id="mMap" x2="0" y2="1"><stop stop-color="#326b61"/><stop offset="1" stop-color="#102e35"/></linearGradient></defs><rect width="640" height="220" fill="url(#mMap)"/><g fill="#23544b"><ellipse cx="90" cy="52" rx="80" ry="40"/><ellipse cx="265" cy="178" rx="112" ry="48"/><ellipse cx="520" cy="45" rx="110" ry="54"/><ellipse cx="570" cy="190" rx="65" ry="39"/></g><g fill="#4d9b91" opacity=".8"><path d="M0 110Q100 70 180 120T350 115T640 95V145Q530 170 420 150T190 170T0 155z"/><ellipse cx="85" cy="173" rx="48" ry="21"/><ellipse cx="455" cy="30" rx="62" ry="19"/></g><path d="M35 15C115 40 180 5 205 55S140 100 240 120 335 85 375 125 460 180 500 135 565 110 620 195" fill="none" stroke="#4d3e2d" stroke-width="48" stroke-linecap="round"/><path d="M35 15C115 40 180 5 205 55S140 100 240 120 335 85 375 125 460 180 500 135 565 110 620 195" fill="none" stroke="#a88b5d" stroke-width="34" stroke-linecap="round"/><path d="M35 15C115 40 180 5 205 55S140 100 240 120 335 85 375 125 460 180 500 135 565 110 620 195" fill="none" stroke="#e3c18a" stroke-width="2" stroke-dasharray="8 10"/><g stroke="#6da18b" stroke-width="5"><path d="M80 30l-12-18m12 18l15-22M160 180l-10-24m10 24l16-26M525 60l-10-28m10 28l16-23"/></g></svg>
    <strong>Mangrove Delta</strong><span>Tidal pools · timber causeways · stilt bridges and reed beds</span><i class="pill">Wetland crossing</i></button>
+  <button class="trackCard" data-track="volcano">
+   <svg class="trackArt" viewBox="0 0 640 220" role="img" aria-label="Aerial volcanic caldera track with lava fissures and basalt pillars"><defs><linearGradient id="vMap" x2="0" y2="1"><stop stop-color="#563c43"/><stop offset="1" stop-color="#1c1a21"/></linearGradient></defs><rect width="640" height="220" fill="url(#vMap)"/><g fill="#29252d" stroke="#76505a" stroke-width="8"><path d="M0 25L130 0 185 70 115 130 0 108zM450 0L640 32 620 120 520 156 435 94zM210 155L310 108 390 176 326 220 205 210z"/></g><path d="M36 190C115 168 130 103 220 112S315 175 370 100 495 36 605 72" fill="none" stroke="#2b2227" stroke-width="68" stroke-linecap="round"/><path d="M36 190C115 168 130 103 220 112S315 175 370 100 495 36 605 72" fill="none" stroke="#bd8060" stroke-width="46" stroke-linecap="round"/><path d="M36 190C115 168 130 103 220 112S315 175 370 100 495 36 605 72" fill="none" stroke="#ff9a43" stroke-width="3" stroke-dasharray="8 12"/><g fill="#ff4c14"><path d="M90 28l42 18-21 62-35-16zM420 150l58-12-10 48-54 8z"/></g></svg>
+   <strong>Ashfall Caldera</strong><span>Basalt spires · glowing lava fissures · black volcanic ridges</span><i class="pill">Volcanic technical run</i></button>
+  <button class="trackCard" data-track="coast">
+   <svg class="trackArt" viewBox="0 0 640 220" role="img" aria-label="Aerial coastal cliff road above turquoise surf and sea stacks"><defs><linearGradient id="cstMap" x2="0" y2="1"><stop stop-color="#4ca3b1"/><stop offset="1" stop-color="#153c50"/></linearGradient></defs><rect width="640" height="220" fill="url(#cstMap)"/><path d="M0 0H210L245 55 190 96 265 160 220 220H0z" fill="#326f6b"/><path d="M0 0H170L205 55 155 108 220 164 170 220H0z" fill="#9a927f"/><path d="M210 -10C250 34 245 62 305 75S380 42 430 80 500 142 640 110" fill="none" stroke="#514b43" stroke-width="68" stroke-linecap="round"/><path d="M210 -10C250 34 245 62 305 75S380 42 430 80 500 142 640 110" fill="none" stroke="#b3a78d" stroke-width="48" stroke-linecap="round"/><path d="M210 -10C250 34 245 62 305 75S380 42 430 80 500 142 640 110" fill="none" stroke="#eee0bf" stroke-width="2" stroke-dasharray="9 12"/><g fill="#183d4b"><ellipse cx="70" cy="165" rx="28" ry="15"/><ellipse cx="132" cy="37" rx="20" ry="12"/><ellipse cx="540" cy="34" rx="31" ry="18"/></g><g stroke="#d8e7df" stroke-width="4" fill="none"><path d="M20 193q60-22 115 0t105 0M370 183q68-20 130 0t120 0"/></g></svg>
+   <strong>Tidal Cliffs</strong><span>Ocean-side ledges · sea stacks · wave-cut arches and tide channels</span><i class="pill">Coastal endurance route</i></button>
  </div>
  <button class="uiBtn primary" id="confirmTrackBtn">Drive this track</button>
 </section>
@@ -260,7 +266,9 @@ const TRACKS={
  canyon:{id:'canyon',name:'Redstone Canyon',biome:'canyon',route:[0,40,66,8,-55,-70,-4,62,70,6,-60,-66,-20,0],h1:5.1,h2:2.8,hf1:.009,hf2:.029,ridge:3.4,rivers:[],tint:[1,1,1],haze:0xb58a76,terrain:'stepped red-rock canyon',setpiece:'rock towers and cliff walls'},
  alpine:{id:'alpine',name:'Alpine Switchback',biome:'alpine',route:[0,-55,30,70,-20,-75,15,78,-10,-80,5,70,30,0],h1:8.0,h2:3.2,hf1:.007,hf2:.022,ridge:4.5,rivers:[360,1010,1330],tint:[1,1,1],haze:0x899cab,terrain:'high mountain switchbacks',setpiece:'granite outcrops and snow crests'},
  dunes:{id:'dunes',name:'Dune Crossing',biome:'desert',route:[0,18,46,70,58,24,-18,-56,-68,-44,-8,30,26,0],h1:3.5,h2:1.6,hf1:.009,hf2:.027,ridge:1.3,rivers:[],tint:[1,1,1],haze:0xc39a70,terrain:'rolling sand seas and dry washes',setpiece:'cacti and wind-carved dunes'},
- delta:{id:'delta',name:'Mangrove Delta',biome:'wetland',route:[0,-30,18,44,-8,-46,-24,30,52,6,-42,-12,24,0],h1:.85,h2:.48,hf1:.014,hf2:.047,ridge:1.15,rivers:[95,330,610,930,1240],tint:[1,1,1],haze:0x879a91,terrain:'low tidal marsh causeways',setpiece:'mangrove roots and reed beds'}
+ delta:{id:'delta',name:'Mangrove Delta',biome:'wetland',route:[0,-30,18,44,-8,-46,-24,30,52,6,-42,-12,24,0],h1:.85,h2:.48,hf1:.014,hf2:.047,ridge:1.15,rivers:[95,330,610,930,1240],tint:[1,1,1],haze:0x879a91,terrain:'low tidal marsh causeways',setpiece:'mangrove roots and reed beds'},
+ volcano:{id:'volcano',name:'Ashfall Caldera',biome:'canyon',route:[0,48,66,34,-32,-86,-54,8,72,95,52,-12,-64,0],h1:4.2,h2:2.6,hf1:.011,hf2:.034,ridge:5.8,rivers:[],tint:[1,1,1],haze:0x66515a,terrain:'basalt caldera and lava-cut ridgelines',setpiece:'basalt spires and glowing magma fissures'},
+ coast:{id:'coast',name:'Tidal Cliffs',biome:'wetland',route:[0,-22,-48,-12,56,86,28,-42,-78,-26,44,74,28,0],h1:1.8,h2:1.1,hf1:.008,hf2:.024,ridge:2.5,rivers:[430,980],tint:[1,1,1],haze:0x91b2ba,terrain:'rugged ocean cliffs and salt-worn headlands',setpiece:'sea stacks, tide pools and wave-cut arches'}
 };
 const DAYPARTS={
  dawn:{name:'Early morning',haze:0x9a8b91,dir:[.84,.22,.48],horizon:[1.08,.57,.45],mid:[.48,.57,.82],top:[.12,.25,.55],sun:[1,.62,.34],sunHex:0xffae72,sunPower:1.9,hemi:.62,fill:0x9eb7e8,fillPower:.34,headlights:.25},
@@ -378,7 +386,7 @@ function routeAt(z){if(FREE_WORLD)return 18*Math.sin(z*.00155)+13*Math.sin(z*.00
  const p0=a[Math.max(0,i-1)],p1=a[i],p2=a[i+1],p3=a[Math.min(a.length-1,i+2)];
  const base=.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
  const q=Math.max(0,Math.min(1,z/LEN)),fade=smooth(0,.065,q)*(1-smooth(.93,1,q));
- const warp=TR.id==='jungle'?6*Math.sin(z*.009)+2.5*Math.sin(z*.021):TR.id==='canyon'?9*Math.sin(z*.013+1.1)+4*Math.sin(z*.028):TR.id==='alpine'?12*Math.sin(z*.016)+4*Math.sin(z*.039):TR.id==='dunes'?4.5*Math.sin(z*.006)+2.4*Math.sin(z*.015):8*Math.sin(z*.010+.4)+3*Math.sin(z*.024);
+ const warp=TR.id==='jungle'?6*Math.sin(z*.009)+2.5*Math.sin(z*.021):TR.id==='canyon'?9*Math.sin(z*.013+1.1)+4*Math.sin(z*.028):TR.id==='alpine'?12*Math.sin(z*.016)+4*Math.sin(z*.039):TR.id==='dunes'?4.5*Math.sin(z*.006)+2.4*Math.sin(z*.015):TR.id==='volcano'?8*Math.sin(z*.012)+5*Math.sin(z*.031+.8):TR.id==='coast'?7*Math.sin(z*.008)+3.5*Math.sin(z*.019+1.3):8*Math.sin(z*.010+.4)+3*Math.sin(z*.024);
  return base+warp*fade}
 const cx=z=>routeAt(z);
 const RIVERS=FREE_WORLD?[340,1390,1870,2790,3750,4800]:TR.rivers;
@@ -395,13 +403,15 @@ const rawY=z=>{
  if(TR.id==='alpine')return base+Math.pow(Math.max(0,Math.sin(z*.012-.8)),3)*TR.ridge+4.0*Math.sin(z*.0035)+2.8*Math.sin(z*.0014)+z*.0018;
  if(TR.id==='dunes')return base+Math.pow(Math.max(0,Math.sin(z*.022+1.1)),2)*3.6+1.2*Math.sin(z*.0045);
  if(TR.id==='delta')return base+Math.sin(z*.006)*.65;
+ if(TR.id==='volcano')return base+Math.pow(Math.max(0,Math.sin(z*.017+.4)),5)*TR.ridge+2.6*Math.sin(z*.004)+1.4*Math.sin(z*.029);
+ if(TR.id==='coast')return base+1.7*Math.sin(z*.005)+1.8*Math.sin(z*.016)+Math.pow(Math.max(0,Math.sin(z*.009-1)),3)*TR.ridge;
  return base+Math.pow(Math.max(0,Math.sin(z*.031-1)),8)*TR.ridge;
 };
 const bank=d=>{const a=Math.abs(d);return a>9.2?Math.min((a-9.2)*.24,9):0};
 const nearRiver=(z,a,b)=>{let w=0;for(const r of RIVERS)w=Math.max(w,1-smooth(a,b,Math.abs(z-r)));return w};
 const hy=z=>{let y=rawY(z);for(const r of RIVERS){const w=1-smooth(10,26,Math.abs(z-r));if(w>0)y+=(rawY(r)-y)*w}return y};
 const channel=z=>nearRiver(z,4,9);
-const BR=FREE_WORLD?RIVERS:((TR.id==='alpine'||TR.id==='delta')?RIVERS:[]);
+const BR=FREE_WORLD?RIVERS:((TR.id==='alpine'||TR.id==='delta'||TR.id==='coast')?RIVERS:[]);
 const onBridge=z=>BR.some(r=>Math.abs(z-r)<14);
 const terr=(x,z)=>{const d=x-cx(z),ad=Math.abs(d),river=nearRiver(z,9,20);let y=hy(z)-1.1*channel(z)-(BR.length?3*nearRiver(z,7,13):0);
  if(FREE_WORLD){const id=worldBiomeAt(z).id,na=fbm(x*.028,z*.031),nb=fbm(x*.065,z*.052),hill=(a,b)=>smooth(a,b,ad);
@@ -417,6 +427,8 @@ const terr=(x,z)=>{const d=x-cx(z),ad=Math.abs(d),river=nearRiver(z,9,20);let y=
  else if(TR.id==='alpine')y+=d>0?out(9,40)*24+out(12,70)*fbm(x*.07,z*.04)*14:-out(10,30)*11+out(42,70)*fbm(x*.05,z*.03)*34;
  else if(TR.id==='dunes')y+=out(9,26)*9*Math.pow(.5+.5*Math.sin(z*.045+x*.07),1.6)+out(34,65)*(5+8*fbm(x*.04,z*.02));
  else if(TR.id==='delta')y+=-out(8.8,12)*2+out(12,30)*Math.max(0,fbm(x*.09,z*.06)-.5)*7;
+ else if(TR.id==='volcano')y+=out(9,16)*(6+fbm(x*.08,z*.04)*8)+out(18,42)*(9+fbm(x*.06,z*.03)*19)+out(45,76)*(4+fbm(x*.035,z*.02)*15);
+ else if(TR.id==='coast')y+=d>0?out(9,17)*(7+fbm(x*.07,z*.04)*10)+out(20,54)*(8+fbm(x*.04,z*.03)*20):-out(8.8,16)*3+out(18,52)*Math.max(0,fbm(x*.06,z*.04)-.38)*8;
  else y+=out(9,25)*(1+2.5*fbm(x*.05,z*.04))+out(30,68)*(4+12*fbm(x*.03,z*.02));
  return y};
 const ground=(x,z)=>onBridge(z)&&Math.abs(x-cx(z))<HALF?hy(z):terr(x,z);
@@ -572,7 +584,7 @@ tg.setAttribute('aD',new T.Float32BufferAttribute(off,1));
 tg.setAttribute('aBend',new T.Float32BufferAttribute(bend,1));
 const ao=new Float32Array(rows*N).fill(1);tg.setAttribute('aAO',new T.BufferAttribute(ao,1));
 tg.setIndex(idx);tg.computeVertexNormals();
-const PAL=(()=>{if(TR.id==='jungle')return ['.34,.19,.09','.13,.07,.03','.04,.15,.035','.12,.28,.06'];if(TR.id==='canyon')return ['.55,.30,.17','.34,.16,.10','.42,.13,.06','.72,.36,.17'];if(TR.id==='alpine')return ['.70,.75,.80','.45,.55,.66','.82,.86,.92','.97,.98,1.'];if(TR.id==='dunes')return ['.76,.55,.30','.60,.40,.20','.80,.57,.29','.93,.73,.43'];if(TR.id==='delta')return ['.27,.21,.13','.10,.09,.06','.10,.20,.09','.24,.31,.13'];})();
+const PAL=(()=>{if(TR.id==='jungle')return ['.34,.19,.09','.13,.07,.03','.04,.15,.035','.12,.28,.06'];if(TR.id==='canyon')return ['.55,.30,.17','.34,.16,.10','.42,.13,.06','.72,.36,.17'];if(TR.id==='alpine')return ['.70,.75,.80','.45,.55,.66','.82,.86,.92','.97,.98,1.'];if(TR.id==='dunes')return ['.76,.55,.30','.60,.40,.20','.80,.57,.29','.93,.73,.43'];if(TR.id==='delta')return ['.27,.21,.13','.10,.09,.06','.10,.20,.09','.24,.31,.13'];if(TR.id==='volcano')return ['.085,.065,.065','.035,.03,.035','.11,.105,.11','.26,.20,.19'];if(TR.id==='coast')return ['.43,.37,.29','.25,.22,.18','.12,.22,.25','.29,.40,.42'];})();
 const soil=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});
 soil.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,{uClod,uTread,uGroundNoise,uBiomeTint:{value:new T.Vector3(...TR.tint)}},carU);
@@ -586,6 +598,7 @@ soil.onBeforeCompile=sh=>{
       vec3 grass=mix(vec3(${PAL[2]}),vec3(${PAL[3]}),big)*(.85+.3*fine);
       ${TR.id==='canyon'?'grass*=.75+.45*step(.5,fract(vH*.33+fine*.15));':TR.id==='alpine'?'grass=mix(grass,vec3(.24,.27,.31),step(.66,big)*smoothstep(3.,9.,abs(vD)-10.));':''}
       diffuseColor.rgb=mix(grass,dirt,smoothstep(.25,.75,vRoad+(fine-.5)*.8))*uBiomeTint;
+      ${TR.id==='volcano'?'float lavaCrack=pow(1.-abs(sin(vXZ.x*.085+sin(vXZ.y*.013)*1.5)),22.)*step(.22,fine);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.16,.018),lavaCrack*.78);':TR.id==='coast'?'float saltEdge=smoothstep(.1,.8,fbm(vXZ.x*.035,vXZ.y*.026));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.43,.42),saltEdge*.22);':''}
       float side=vD<0.?-1.:1.;
       float tu=(abs(vD)-2.35)/.8+.5,inRut=step(0.,tu)*step(tu,1.)*vRoad;
       vec4 clod=texture2D(uClod,vXZ/4.),tread=texture2D(uTread,vec2(tu,vXZ.y/1.12));
@@ -696,6 +709,8 @@ const green=(h=.30,l=.25)=>{
 };
 const featureAssets=(()=>{
  if(TR.id==='canyon')return {a:{geo:new T.IcosahedronGeometry(1,1),mat:mat(0x98583b,{roughness:.96})},b:{geo:new T.BoxGeometry(1,1,1),mat:mat(0x78442f,{roughness:1})}};
+ if(TR.id==='volcano')return {a:{geo:new T.DodecahedronGeometry(1,1),mat:mat(0x28252a,{roughness:1})},b:{geo:new T.ConeGeometry(1,1,7),mat:mat(0x45343a,{roughness:.98})}};
+ if(TR.id==='coast')return {a:{geo:new T.IcosahedronGeometry(1,1),mat:mat(0x8c897e,{roughness:.9})},b:{geo:new T.CylinderGeometry(.3,.55,1,7),mat:mat(0x6e766f,{roughness:.94})}};
  if(TR.id==='alpine')return {a:{geo:new T.IcosahedronGeometry(1,1),mat:mat(0x65727a,{roughness:.94})},b:{geo:new T.ConeGeometry(1,1,6),mat:mat(0xe4edf0,{roughness:.9})}};
  if(TR.id==='dunes')return {a:{geo:new T.CylinderGeometry(.22,.32,1,7),mat:mat(0x3e754b,{roughness:1})},b:{geo:new T.CylinderGeometry(.12,.16,1,6),mat:mat(0x4b8553,{roughness:1})}};
  if(TR.id==='delta')return {a:{geo:new T.CylinderGeometry(.045,.09,1,5),mat:mat(0x668c4b,{roughness:1})},b:{geo:new T.IcosahedronGeometry(1,0),mat:mat(0x47715a,{roughness:1})}};
@@ -706,7 +721,7 @@ const makeChunk=(z0)=>{
  const lists={};for(const k of types)lists[k]=[];
  const g=new T.Group();g.userData.z=z0+30;
  const add=(k,x,y,z,sx,sy,sz,color,rot=0)=>{
-   if(nearRiver(z,7,11)>.3||TR.id==='canyon'||TR.id==='dunes')return;
+   if(nearRiver(z,7,11)>.3||TR.id==='canyon'||TR.id==='dunes'||TR.id==='volcano')return;
    if(TR.id==='alpine'){if(k==='fern'||k==='shrub'||k==='palm')return;if(k==='canopy')color=new T.Color(rnd()<.55?0xf1f6fa:0x2c4a45)}
    lists[k].push({x,y,z,sx,sy,sz,color,rot});
    if(k==='canopy')occ.push([x,z,Math.max(sx,sz)*1.5,.25]);
@@ -845,13 +860,33 @@ function courseLandmarks(){
  if(FREE_WORLD){scene.fog=new T.Fog(0x879a91,58,420);sun.color.multiply(new T.Color(0xe7f0e2));return;}
  const g=new T.Group(),id=TR.id,wood=mat(id==='alpine'?0x6b5440:0x80603c);
  const add=(geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.receiveShadow=true;g.add(o);return o};
- const rockGeo=new T.DodecahedronGeometry(1,0),rock=mat({jungle:0x4d5540,canyon:0x9a4a2c,alpine:0x8d9aa6,dunes:0xb98a55,delta:0x4a4436}[id]);
- for(let z=70,i=0;z<LEN-30;z+=id==='canyon'||id==='alpine'?24:38,i++){
+ const rockGeo=new T.DodecahedronGeometry(1,0),rock=mat({jungle:0x4d5540,canyon:0x9a4a2c,alpine:0x8d9aa6,dunes:0xb98a55,delta:0x4a4436,volcano:0x27232b,coast:0x8d8a80}[id]);
+ for(let z=70,i=0;z<LEN-30;z+=id==='canyon'||id==='alpine'||id==='volcano'?24:38,i++){
   if(nearRiver(z,14,22)>.1)continue;
   const side=i%2?1:-1,r=.6+rnd(0,.6),x=cx(z)+side*rnd(5.6,7.4),y=ground(x,z);
   if((id==='jungle'||id==='delta')&&i%3===0){const o=add(new T.CylinderGeometry(.45,.55,4,8),wood,x+side,y+.4,z);o.rotation.z=Math.PI/2;for(let k=-1.5;k<=1.5;k++)solids.push({x:x+side+k,z,r:.6})}
   else{add(rockGeo,rock,x,y+r*.4,z).scale.set(r,r*.8,r);solids.push({x,z,r:r*.9})}
-  if(id==='canyon'||id==='dunes'){const X=cx(z)-side*rnd(11,30);add(rockGeo,rock,X,ground(X,z)+1,z).scale.set(rnd(1,2.5),rnd(1.5,3),rnd(1,2.5))}
+  if(id==='canyon'||id==='dunes'||id==='volcano'||id==='coast'){const X=cx(z)-side*rnd(id==='volcano'?12:11,id==='volcano'?48:30),b=add(rockGeo,rock,X,ground(X,z)+1,z);b.scale.set(rnd(id==='volcano'?2:1,id==='volcano'?4:2.5),rnd(id==='volcano'?3:1.5,id==='volcano'?12:3),rnd(1,2.5));if(id==='volcano'){const basalt=add(new T.CylinderGeometry(.9,1.7,rnd(8,18),6),rock,X,ground(X,z)+6,z);basalt.rotation.z=rnd(-.16,.16)}}
+ }
+ if(id==='volcano'){
+  const lava=new T.MeshBasicMaterial({color:0xff4c12}),ember=new T.MeshBasicMaterial({color:0xffa02a});
+  for(let z=95,i=0;z<LEN-45;z+=83,i++){
+   const side=i%2?1:-1,x=cx(z)+side*rnd(17,43),y=ground(x,z)+.17;
+   const crack=add(new T.BoxGeometry(rnd(1.1,2.8),.12,rnd(12,27)),lava,x,y,z);crack.rotation.y=rnd(-.5,.5);
+   if(i%2===0){const glow=add(new T.IcosahedronGeometry(.55,0),ember,x+side*2,y+.3,z+5);glow.scale.set(1,.35,1.6)}
+  }
+ }
+ if(id==='coast'){
+  const waterGeo=new T.PlaneGeometry(250,LEN+160,2,42);waterGeo.rotateX(-Math.PI/2);
+  const waterMat=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,uniforms:{uTime:{value:0}},
+   vertexShader:'uniform float uTime;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;p.z+=sin(p.x*.055+uTime*1.35)*.22+sin(p.y*.018-uTime*.82)*.32;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
+   fragmentShader:'uniform float uTime;varying vec2 vUv;void main(){float wave=.5+.5*sin(vUv.x*85.+vUv.y*29.+uTime*1.8);vec3 deep=vec3(.025,.19,.25),shallow=vec3(.10,.43,.48);vec3 c=mix(deep,shallow,smoothstep(0.,.75,vUv.x))*(.88+.12*wave);float foam=smoothstep(.78,.96,wave)*smoothstep(.2,.8,vUv.x);c=mix(c,vec3(.68,.82,.78),foam*.38);gl_FragColor=vec4(c,.88);}'});
+  const sea=new T.Mesh(waterGeo,waterMat);sea.position.set(-260,-5,LEN*.5);sea.frustumCulled=false;sea.renderOrder=1;sea.onBeforeRender=()=>{waterMat.uniforms.uTime.value=performance.now()*.001};scene.add(sea);
+  const seaRock=mat(0x7d8178,{roughness:.98});
+  for(let z=105,i=0;z<LEN-35;z+=57,i++){
+   const x=cx(z)-rnd(18,54),y=ground(x,z),stack=add(rockGeo,seaRock,x,y+rnd(2.5,4),z);stack.scale.set(rnd(2,5),rnd(3,10),rnd(2,5));
+   if(i%3===0){const cap=add(rockGeo,seaRock,x+4,y+8,z+3);cap.scale.set(3,6,3)}
+  }
  }
  for(const b of BR)for(let z=b-14;z<b+14;z+=2){
   const x=cx(z+1),y=hy(z+1),yaw=Math.atan((cx(z+2)-cx(z))/2),pitch=-Math.atan((hy(z+2)-hy(z))/2);
@@ -865,13 +900,13 @@ function courseLandmarks(){
   const m=add(w,new T.MeshLambertMaterial({color:0x2f6660,transparent:true,opacity:.72,side:T.DoubleSide}),0,0,0);
   m.frustumCulled=false;m.onBeforeRender=()=>{m.position.y=Math.sin(performance.now()*.0015)*.06}}
  scene.add(g);
- scene.fog=new T.Fog({jungle:0x8fae93,canyon:0xd09a78,alpine:0xc3d3e2,dunes:0xe6c795,delta:0x9db5ae}[id],id==='jungle'?35:70,id==='jungle'?230:360);
- sun.color.multiply(new T.Color({jungle:0xfff2d0,canyon:0xffc49a,alpine:0xd4e4ff,dunes:0xffe2ae,delta:0xe0fff0}[id]));
- if(id==='alpine'||id==='dunes'||id==='canyon'){const n=id==='alpine'?500:220,p=new Float32Array(n*3).map((_,i)=>i%3===1?rnd(0,14):rnd(-22,22));
+ scene.fog=new T.Fog({jungle:0x8fae93,canyon:0xd09a78,alpine:0xc3d3e2,dunes:0xe6c795,delta:0x9db5ae,volcano:0x6f5051,coast:0x91b2ba}[id],id==='jungle'?35:70,id==='jungle'?230:360);
+ sun.color.multiply(new T.Color({jungle:0xfff2d0,canyon:0xffc49a,alpine:0xd4e4ff,dunes:0xffe2ae,delta:0xe0fff0,volcano:0xff8a59,coast:0xd8f2f2}[id]));
+ if(id==='alpine'||id==='dunes'||id==='canyon'||id==='volcano'){const n=id==='alpine'?500:id==='volcano'?320:220,p=new Float32Array(n*3).map((_,i)=>i%3===1?rnd(0,14):rnd(-22,22));
   const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(p,3));
-  const pts=new T.Points(pg,new T.PointsMaterial({color:id==='alpine'?0xffffff:0xd9b07a,size:id==='alpine'?.14:.07,transparent:true,opacity:.8}));pts.frustumCulled=false;
+  const pts=new T.Points(pg,new T.PointsMaterial({color:id==='alpine'?0xffffff:id==='volcano'?0xff8c4a:0xd9b07a,size:id==='alpine'?.14:id==='volcano'?.11:.07,transparent:true,opacity:.8}));pts.frustumCulled=false;
   let last=0;pts.onBeforeRender=()=>{const t=performance.now(),dt=Math.min(.05,(t-last)/1000);last=t;pts.position.set(s.x,s.y,s.z+8);
-   for(let i=0;i<n*3;i+=3){if(id==='alpine'){p[i+1]-=2.4*dt;p[i]+=.6*dt}else{p[i]+=7*dt}if(p[i+1]<0)p[i+1]=14;if(p[i]>22)p[i]=-22}pg.attributes.position.needsUpdate=true};
+   for(let i=0;i<n*3;i+=3){if(id==='alpine'){p[i+1]-=2.4*dt;p[i]+=.6*dt}else if(id==='volcano'){p[i+1]-=.65*dt;p[i]+=Math.sin(t*.8+i)*.12}else{p[i]+=7*dt}if(p[i+1]<0)p[i+1]=14;if(p[i]>22)p[i]=-22}pg.attributes.position.needsUpdate=true};
   scene.add(pts)}
 }
 courseLandmarks();if(FREE_WORLD){buildFreeWorldLandmarks();buildFreeBiomeDecor()}
@@ -880,6 +915,8 @@ function surfaceAt(x,z){const d=Math.abs(x-cx(z)),biome=FREE_WORLD?worldBiomeAt(
  if(onBridge(z)&&d<HALF)return{g:1,a:1,top:1,br:1,slide:14};
  switch(biome){
   case 'delta':return{g:.82,a:.82,top:.88,br:.8,slide:6};
+  case 'volcano':return{g:.76,a:.82,top:.91,br:.78,slide:5};
+  case 'coast':return{g:.88,a:.9,top:.94,br:.84,slide:7};
   case 'jungle':return{g:.82,a:.85,top:.9,br:.8,slide:6};
   case 'canyon':return{g:.9,a:.95,top:.95,br:.85,slide:7};
   case 'alpine':return Math.sin(z*.045)>.86?{g:.6,a:.6,top:1,br:.4,slide:2.2}:{g:.75,a:.75,top:.93,br:.6,slide:4};
@@ -901,6 +938,8 @@ const FREE_WORLD_ROADS=[
  {id:'reed-run',name:'Reed Runner Trail',width:11,type:'wood',secret:true,points:[[12,4160],[-38,4315],[-64,4510],[-10,4700]]}
 ];
 const TRACK_SECRET_ROADS={
+ volcano:[{id:'magma-tube',name:'Magma Tube',width:11,type:'rock',secret:true,points:[[15,150],[34,265],[26,390],[-8,510]]},{id:'obsidian-ridge-cut',name:'Obsidian Ridge Cut',width:12,type:'gravel',secret:true,points:[[-15,850],[-42,980],[-24,1110],[18,1250]]}],
+ coast:[{id:'smugglers-cut',name:'Smuggler’s Cut',width:11,type:'rock',secret:true,points:[[14,155],[32,275],[22,390],[-12,520]]},{id:'lighthouse-traverse',name:'Lighthouse Traverse',width:12,type:'gravel',secret:true,points:[[-16,845],[-38,970],[-16,1105],[20,1240]]}],
  jungle:[{id:'fallen-log-cut',name:'Fallen Log Cut',width:11,type:'dirt',secret:true,points:[[15,115],[28,205],[35,310],[12,385]]},{id:'riverbank-trail',name:'Riverbank Trail',width:12,type:'gravel',secret:true,points:[[-10,540],[-25,650],[-18,775],[7,865]]}],
  canyon:[{id:'slot-canyon-cut',name:'Slot Canyon Cut',width:11,type:'rock',secret:true,points:[[12,150],[28,270],[32,390],[5,510]]},{id:'mesa-backroad',name:'Mesa Backroad',width:12,type:'gravel',secret:true,points:[[-15,850],[-35,970],[-28,1100],[8,1210]]}],
  alpine:[{id:'ridge-ski-trail',name:'Ridge Ski Trail',width:11,type:'snow',secret:true,points:[[12,185],[32,290],[12,410],[-22,520]]},{id:'old-miner-pass',name:'Old Miner Pass',width:12,type:'rock',secret:true,points:[[-15,900],[-38,1015],[-12,1130],[22,1240]]}],
@@ -961,7 +1000,7 @@ function buildFreeBiomeDecor(){
 
 /* track previews drawn from the real routes */
 for(const[id,t]of Object.entries(TRACKS)){const el=document.querySelector('[data-track="'+id+'"] .trackArt');if(!el)continue;
- const c={jungle:['#1d4a24','#7a4d2b','#2f6b33'],canyon:['#8e3f26','#d8a071','#5e241a'],alpine:['#dfe9f2','#6b7f95','#ffffff'],dunes:['#d9a95f','#8a5a2e','#efc983'],delta:['#2f6660','#8a6d46','#3f5f2c']}[id];
+ const c={jungle:['#1d4a24','#7a4d2b','#2f6b33'],canyon:['#8e3f26','#d8a071','#5e241a'],alpine:['#dfe9f2','#6b7f95','#ffffff'],dunes:['#d9a95f','#8a5a2e','#efc983'],delta:['#2f6660','#8a6d46','#3f5f2c'],volcano:['#2c252d','#9d3e2c','#ff6b25'],coast:['#2e6d80','#b7a58d','#2b9ba8']}[id];
  const pt=t.route.map((v,i)=>[20+i*600/(t.route.length-1),110-v]),path='M'+pt.map(q=>q.join(' ')).join(' L');
  let h='<rect width="640" height="220" fill="'+c[0]+'"/>';
  for(let i=0;i<70;i++){const x=(i*97)%640,y=(i*53)%220;h+=id==='dunes'||id==='alpine'?'<path d="M'+(x-30)+' '+y+'q30 -24 60 0" fill="'+c[2]+'" opacity=".8"/>':'<circle cx="'+x+'" cy="'+y+'" r="'+(6+i%9)+'" fill="'+c[2]+'"/>'}
@@ -1401,7 +1440,7 @@ const WEATHER_VISUALS={
 };
 function weatherPower(kind){return kind==='rain'?1:kind==='fog'?.92:kind==='snow'?.78:kind==='dust'?.72:0}
 function chooseDynamicWeather(){
- const climates={jungle:['clear','rain','rain','fog','clear'],delta:['clear','rain','rain','fog','clear'],alpine:['clear','snow','snow','fog','clear'],canyon:['clear','dust','dust','fog','clear'],dunes:['clear','dust','dust','fog','clear']};
+ const climates={jungle:['clear','rain','rain','fog','clear'],delta:['clear','rain','rain','fog','clear'],alpine:['clear','snow','snow','fog','clear'],canyon:['clear','dust','dust','fog','clear'],dunes:['clear','dust','dust','fog','clear'],volcano:['clear','dust','dust','fog','rain'],coast:['clear','rain','fog','rain','clear']};
  const pool=climates[activeTrack.id]||climates.jungle;let next=pool[Math.floor(Math.random()*pool.length)];
  if(next===weatherKind&&pool.length>1)next=pool[(pool.indexOf(next)+1+Math.floor(Math.random()*(pool.length-1)))%pool.length];
  return next;
@@ -2106,7 +2145,7 @@ const JR_AUDIO=(()=>{
   const musicMap={menu:'music_menu',garage:'music_garage',race:'music_race',results:'music_results'};
   Object.entries(musicMap).forEach(([screenName,k])=>loopVol(k,screen===screenName?.55:0,dt,1,'music'));
   const inRace=racing,track=FREE_WORLD&&freeRoam?worldBiomeAt(s.z).id:activeTrack.id;
-  const beds={jungle:[['forest',.52],['birds',.28],['cicadas',.23],['water',.18]],canyon:[['wind',.62],['crickets',.1]],alpine:[['wind',.5],['rain',.18]],dunes:[['wind',.68],['crickets',.04]],delta:[['waves',.38],['water',.2],['birds',.2],['cicadas',.2],['crickets',.16]]};
+  const beds={jungle:[['forest',.52],['birds',.28],['cicadas',.23],['water',.18]],canyon:[['wind',.62],['crickets',.1]],alpine:[['wind',.5],['rain',.18]],dunes:[['wind',.68],['crickets',.04]],delta:[['waves',.38],['water',.2],['birds',.2],['cicadas',.2],['crickets',.16]],volcano:[['wind',.72],['crickets',.04]],coast:[['waves',.72],['wind',.24],['birds',.18],['rain',.08]]};
   const active=beds[track]||beds.jungle,ambienceKeys=['forest','birds','cicadas','crickets','water','waves','wind','rain'];
   ambienceKeys.forEach(k=>{const entry=active.find(x=>x[0]===k);let volume=entry?entry[1]:0;if(k==='rain'&&weatherKind==='rain')volume=Math.max(volume,.72*weatherStrength);if(k==='wind'&&(weatherKind==='snow'||weatherKind==='dust'))volume=Math.max(volume,.5*weatherStrength);loopVol(k,inRace?volume:0,dt,1,'environment')});
   const carSpec=CAR_MODELS[career.car]||CAR_MODELS.trail;
