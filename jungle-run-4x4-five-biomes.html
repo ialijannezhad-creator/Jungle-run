@@ -478,7 +478,6 @@ const dome=new T.Mesh(new T.SphereGeometry(380,32,16),new T.ShaderMaterial({side
  'float skyFbm(vec2 p){return skyNoise(p)*.52+skyNoise(p*2.03+13.7)*.29+skyNoise(p*4.11-7.3)*.13+skyNoise(p*8.2+4.)*.06;}\n'+
  'void main(){vec3 d=normalize(vDir);vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5,asin(d.y)/3.1415927+.5);vec3 base=texture2D(tSky,uv).rgb;float horizon=smoothstep(-.16,.11,d.y)*(1.-smoothstep(.78,.97,d.y));vec2 cloudUV=d.xz/max(.24,d.y)*.021+vec2(uCloudDrift*.00018,-uCloudDrift*.00011);float n=skyFbm(cloudUV);float cloudShape=smoothstep(.23-uCloudCover*.17,.73-uCloudCover*.24,n);float cloudEdge=smoothstep(-.08,.12,d.y);float cloud=cloudShape*horizon*cloudEdge*uCloudOpacity;vec3 cloudColour=mix(vec3(.22,.26,.31),vec3(.62,.67,.71),smoothstep(.27,.78,n));cloudColour=mix(cloudColour,vec3(.55,.45,.34),uDustHaze);cloudColour*=1.-uCloudDark*.31;base=mix(base,cloudColour,clamp(cloud,0.,.98));gl_FragColor=vec4(base,1.);}'}));
 dome.renderOrder=-1;dome.frustumCulled=false;scene.add(dome);
-dome.renderOrder=-1;dome.frustumCulled=false;scene.add(dome);
 
 /* normal maps, baked from tiling height fields (sizes in metres) */
 /*MAPS*/

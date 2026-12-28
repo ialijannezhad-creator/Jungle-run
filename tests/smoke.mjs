@@ -63,8 +63,9 @@ try{
  const crashState=await page.evaluate(()=>window.__jrAudioDebug());
  const crashPlaying=['crash_car_1','crash_car_2','crash_car_3'].some(k=>{const p=crashState.players[k];return p&&!p.paused&&p.volume>.02&&p.currentTime>.1});
  if(!crashPlaying)throw new Error('Recorded crash audio did not start: '+JSON.stringify(crashState));
+ await page.locator('#weatherSelect').selectOption('clear');await page.waitForFunction(()=>window.__jrWeatherDebug&&window.__jrWeatherDebug().kind==='clear'&&window.__jrWeatherDebug().strength<.02,null,{timeout:10000});
  const dayLighting=await page.evaluate(()=>window.__jrLightingDebug());
- if(dayLighting.timeOfDay!=='sunset'||!dayLighting.environmentGodRaysVisible)throw new Error('Sunset god rays should remain visible: '+JSON.stringify(dayLighting));
+ if(dayLighting.timeOfDay!=='sunset'||!dayLighting.environmentGodRaysVisible)throw new Error('Clear sunset god rays should remain visible: '+JSON.stringify(dayLighting));
  const reflection=await page.evaluate(()=>window.__jrReflectionDebug());
  if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
  const weather=await page.evaluate(()=>window.__jrWeatherDebug());
