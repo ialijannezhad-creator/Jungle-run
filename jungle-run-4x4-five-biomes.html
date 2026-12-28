@@ -1067,11 +1067,11 @@ function updateRivals(dt,racing){for(let i=0;i<rivalCars.length;i++){const r=riv
  r.wheelAngle+=r.speed*dt/.56;r.updateWheels();
  }}
 function updateRivalRank(){const place=1+rivalCars.filter(r=>!r.crashed&&r.z>s.z).length;$('rank').textContent=place+'/4';}
-let playerHitUntil=0;
+let playerHitUntil=0,lastImpactAt=-Infinity;
 function hitRival(r,dx){
  if(r.crashed)return;
  r.crashed=true;r.crashAt=time;r.respawnAt=time+5;r.crashDir=Math.sign(dx)||(s.steer>=0?1:-1);r.baseY=r.group.position.y;r.finishedAt=null;
- playerHitUntil=time+.72;
+ playerHitUntil=time+.72;if(typeof JR_AUDIO!=='undefined')JR_AUDIO.impact(1);
  const side=Math.sign(dx)||(s.steer>=0?1:-1);s.x+=side*.55;if(s.v>14){s.vy=4.5;s.y+=.2}s.v*=.8;s.yaw+=side*.10;
  shedParts(r,side);if(!crashCine){beginCrashCinematic(r,side);crashCine.r=r}$('impactMsg').textContent='IMPACT!  ·  SLOW MOTION';$('impactMsg').classList.add('show');clearTimeout(window.__jrImpactTimer);window.__jrImpactTimer=setTimeout(()=>$('impactMsg').classList.remove('show'),1800);
 }
@@ -1146,7 +1146,7 @@ let lastReflectionX=NaN,lastReflectionZ=NaN,lastReflectionYaw=NaN,lastReflection
 function scheduleShadowUpdate(now){
   const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);
   aimSun(s.x+fx*18,s.y,s.z+fz*18);
-  if(now-lastShadowAt>=(small?65:45)){
+  if(now-lastShadowAt>=(small?90:50)){
     ren.shadowMap.needsUpdate=true;
     lastShadowAt=now;
   }
@@ -1157,7 +1157,7 @@ function reflect(t,now){
   const L=level(r);water.position.set(cx(r),L,r);wu.uTime.value=t;
   water.visible=r-s.z<170&&r-s.z>-30;if(!water.visible)return;
   /* Reuse the last reflection between captures to avoid an extra full-scene render every frame. */
-  if(now-lastReflectionAt<(small?85:60))return;
+  if(now-lastReflectionAt<(small?125:70))return;
   cam.updateMatrixWorld();cam.getWorldDirection(look);
   mcam.position.set(cam.position.x,2*L-cam.position.y,cam.position.z);mcam.up.set(0,-1,0);
   mcam.lookAt(cam.position.x+look.x*10,2*L-(cam.position.y+look.y*10),cam.position.z+look.z*10);
@@ -1172,15 +1172,16 @@ function reflect(t,now){
   }
   const aux=[rays,drops,mist,spray,clumps],auxVisible=aux.map(o=>o.visible);
   for(const o of aux)o.visible=false;
-  /* Refresh the moving vehicle shadow in the same capture as the mirror.
-     This prevents the reflection from showing the car at its new position with
-     a shadow left behind at the previous capture position. */
-  ren.shadowMap.needsUpdate=true;
+  /* Keep the high-detail main-camera shadow pass for after the mirror capture.
+     The reflection reuses the previous shadow texture; the main frame refreshes it now. */
+  const refreshMainShadow=ren.shadowMap.needsUpdate;
+  ren.shadowMap.needsUpdate=false;
   try{ren.setRenderTarget(rt);ren.render(scene,mcam)}
   finally{
     ren.setRenderTarget(null);
     for(const [o,v] of restoreLOD)o.visible=v;
     aux.forEach((o,i)=>o.visible=auxVisible[i]);
+    ren.shadowMap.needsUpdate=refreshMainShadow;
     water.visible=true;dome.position.copy(cam.position);clip.constant=1e5;
   }
   lastReflectionX=cam.position.x;lastReflectionZ=cam.position.z;lastReflectionYaw=s.yaw;lastReflectionAt=now;
@@ -1584,7 +1585,7 @@ function step(dt,realDt=dt){
   s.yaw=Math.max(road-1,Math.min(road+1,s.yaw));
   if(s.hd===undefined||air)s.hd=s.yaw;s.hd+=(s.yaw-s.hd)*Math.min(1,dt*sf.slide);
   s.x+=Math.sin(s.hd)*s.v*dt;s.z+=Math.cos(s.hd)*s.v*dt;
-  const hit=collide(s.x,s.z);if(hit){s.x+=hit[0];s.z+=hit[1];s.v*=Math.max(0,1-2.5*dt)}
+  const hit=collide(s.x,s.z);if(hit){s.x+=hit[0];s.z+=hit[1];s.v*=Math.max(0,1-2.5*dt);if(racing&&s.v>8&&time-lastImpactAt>.42){JR_AUDIO.impact(.58);lastImpactAt=time}}
   if(onBridge(s.z)){const l=HALF-1.1,e=s.x-cx(s.z);if(Math.abs(e)>l)s.x=cx(s.z)+Math.sign(e)*l}
   const nd=s.x-cx(s.z);
   if(Math.abs(nd)>WALL){s.x=cx(s.z)+Math.sign(nd)*WALL;s.v*=1-1.5*dt;s.yaw+=(road-s.yaw)*Math.min(1,dt*6)}
@@ -1666,12 +1667,36 @@ const JR_AUDIO_FILES={
 const JR_AUDIO=(()=>{
  const defaults={master:.82,music:.52,engine:.8,effects:.76,environment:.46,mute:false};
  let settings={...defaults};try{settings={...defaults,...JSON.parse(safeGet('jr-audio-settings','{}'))}}catch(e){}
- const players={};let unlocked=false,musicKey='',wasWater=false,wasBrake=false,wasAir=false;
+ const players={};let unlocked=false,unlockPending=false,musicKey='',wasWater=false,wasBrake=false,wasAir=false,audioCtx=null;
  const engineKeys=['engine_stone','engine_copper','engine_iron','engine_gold','engine_diamond','engine_creative'];
+ const remoteBase='https://raw.githubusercontent.com/ialijannezhad-creator/Jungle-run/gameplay-garage-audio-overhaul/assets/audio/';
  function category(k){if(k.indexOf('music_')===0)return'music';if(k.indexOf('engine_')===0)return'engine';if(['forest','birds','cicadas','crickets','water','waves','wind','rain'].includes(k))return'environment';return'effects'}
- function get(k,loop=true){if(!players[k]){const a=new Audio(JR_AUDIO_FILES[k]);a.preload='none';a.loop=loop;a.volume=0;a.addEventListener('error',()=>{}, {once:true});players[k]=a}return players[k]}
- function play(a){try{const p=a.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
- function unlock(){if(unlocked)return;unlocked=true;const a=get('music_menu');a.volume=0;play(a)}
+ function get(k,loop=true){
+  if(!players[k]){
+   const file=JR_AUDIO_FILES[k],a=new Audio(new URL(file,document.baseURI).href);
+   a.preload='none';a.loop=loop;a.volume=0;a.__jrWanted=false;
+   a.addEventListener('error',()=>{
+    if(a.dataset.jrRemoteFallback)return;
+    a.dataset.jrRemoteFallback='1';
+    a.src=remoteBase+file.split('/').pop();a.load();
+    if(a.__jrWanted)play(a);
+   },{once:true});
+   players[k]=a;
+  }
+  return players[k];
+ }
+ function play(a){try{a.__jrWanted=true;const p=a.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+ function unlock(){
+  if(unlocked||unlockPending)return;
+  try{
+   const C=window.AudioContext||window.webkitAudioContext;
+   if(C){if(!audioCtx)audioCtx=new C();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})}
+   const a=get('music_menu');a.volume=0;unlockPending=true;
+   const p=a.play();
+   if(p&&p.then)p.then(()=>{unlocked=true;unlockPending=false}).catch(()=>{unlockPending=false});
+   else{unlocked=true;unlockPending=false}
+  }catch(e){unlockPending=false}
+ }
  function save(){safeSet('jr-audio-settings',JSON.stringify(settings))}
  function setVolume(k,v){settings[k]=Math.max(0,Math.min(1,+v||0));save()}
  function setMute(v){settings.mute=!!v;save();if(v)pauseAll()}
@@ -1681,12 +1706,36 @@ const JR_AUDIO=(()=>{
   if(target>.002&&a.paused)play(a);
   a.playbackRate=Math.max(.65,Math.min(1.6,rate));
   a.volume+=(target-a.volume)*Math.min(1,Math.max(.035,dt*3.1));
-  if(target<.002&&a.volume<.008&&!a.paused)a.pause();
+  if(target<.002&&a.volume<.008&&!a.paused){a.pause();a.__jrWanted=false}
  }
  function oneShot(k,v=1,rate=1,group='effects'){
-  if(settings.mute)return;const a=get(k,false);try{a.pause();a.currentTime=0;a.volume=scaled(group,v);a.playbackRate=rate;play(a)}catch(e){}
+  if(settings.mute)return;const a=get(k,false);try{a.pause();a.__jrWanted=false;a.currentTime=0;a.volume=scaled(group,v);a.playbackRate=rate;play(a)}catch(e){}
  }
- function pauseAll(){Object.values(players).forEach(a=>{try{a.pause()}catch(e){}})}
+ function impact(intensity=1){
+  if(settings.mute)return;
+  try{
+   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+   if(!audioCtx)audioCtx=new C();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+   const t=audioCtx.currentTime,osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+   const peak=Math.max(.001,scaled('effects',.34*Math.max(.1,Math.min(1,intensity))));
+   osc.type='triangle';osc.frequency.setValueAtTime(112,t);osc.frequency.exponentialRampToValueAtTime(36,t+.26);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(peak,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+.29);
+   osc.connect(gain);gain.connect(audioCtx.destination);osc.start(t);osc.stop(t+.3);
+  }catch(e){}
+ }
+ function brakeSfx(){
+  if(settings.mute)return;
+  try{
+   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+   if(!audioCtx)audioCtx=new C();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+   const t=audioCtx.currentTime,osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+   const peak=Math.max(.001,scaled('effects',.10));
+   osc.type='sawtooth';osc.frequency.setValueAtTime(760,t);osc.frequency.exponentialRampToValueAtTime(210,t+.17);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(peak,t+.01);gain.gain.exponentialRampToValueAtTime(.0001,t+.19);
+   osc.connect(gain);gain.connect(audioCtx.destination);osc.start(t);osc.stop(t+.2);
+  }catch(e){}
+ }
+ function pauseAll(){Object.values(players).forEach(a=>{try{a.pause();a.__jrWanted=false}catch(e){}})}
  function update(dt){
   if(!unlocked)return;if(paused){pauseAll();return}
   const racing=state==='race'||state==='count',screen=garageMode?'garage':state==='done'?'results':racing?'race':'menu';
@@ -1709,15 +1758,15 @@ const JR_AUDIO=(()=>{
   const tyreRate=surfaceProfile.rate,tyreVolume=inRace&&s.v>5?Math.min(.62,(.10+speedRatio*.25+(braking?.25:0)+(steering?.13:0))*surfaceProfile.gain):0;
   loopVol('skid',tyreVolume,dt,tyreRate,'effects');
   if(inRace&&waterNow&&!wasWater)oneShot('water_splash',.82,.9,'effects');
-  if(braking&&!wasBrake)oneShot('skid_hit',.45,tyreRate,'effects');
+  if(braking&&!wasBrake){oneShot('skid_hit',.62,tyreRate,'effects');brakeSfx()}
   const airborne=s.y>ground(s.x,s.z)+.22;
   if(inRace&&wasAir&&!airborne)oneShot('landing',.55,1,'effects');
   wasWater=waterNow;wasBrake=!!braking;wasAir=airborne;
  }
- return{unlock,update,pauseAll,setVolume,setMute,settingsNow:()=>({...settings})};
+ return{unlock,update,pauseAll,setVolume,setMute,oneShot,impact,settingsNow:()=>({...settings})};
 })();
 
-const audioKeys=['master','music','engine','effects','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);app.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{once:true});
+const audioKeys=['master','music','engine','effects','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);document.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('touchstart',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('keydown',()=>JR_AUDIO.unlock(),{capture:true});
 window.__jrDebug=()=>({state,paused,garageMode,menuFrameRendered,count,time,speed:s&&s.v,playerZ:s&&s.z});
 let last=performance.now();
 ren.setAnimationLoop(now=>{
