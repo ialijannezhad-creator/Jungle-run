@@ -32,6 +32,7 @@ try{
  career=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-career-v1')));if(career.paint!=='red'||career.finish!=='gloss')throw new Error('Paint/finish selection was not persisted');
  await page.locator('[data-garage-tab="wheels"]').click();await page.locator('[data-wheel="beadlock"]').click();await page.locator('[data-garage-tab="accessories"]').click();await page.locator('[data-accessory="expedition"]').click();
  career=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-career-v1')));if(career.wheelStyle!=='beadlock'||career.accessory!=='expedition')throw new Error('Wheel/accessory selection was not persisted');
+ await page.locator('[data-garage-tab="vehicles"]').click();
  const preview=await page.locator('#garageScreen .garagePreview').boundingBox(),shelf=await page.locator('#garageScreen .garageShelf').boundingBox();
  if(!preview||!shelf||preview.y+preview.height>shelf.y+8)throw new Error('Garage preview overlaps the collection panel');
  const gridMetrics=await page.locator('#carGrid').evaluate(el=>({scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,overflowY:getComputedStyle(el).overflowY,height:getComputedStyle(el).height,maxHeight:getComputedStyle(el).maxHeight,children:el.children.length,rect:el.getBoundingClientRect().toJSON()}));console.log('Vehicle grid metrics:',JSON.stringify(gridMetrics));const scrollable=gridMetrics.scrollHeight>gridMetrics.clientHeight&&gridMetrics.overflowY!=='visible';if(!scrollable)throw new Error('Vehicle collection grid is not independently scrollable');
