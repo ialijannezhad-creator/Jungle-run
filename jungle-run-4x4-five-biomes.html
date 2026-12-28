@@ -1685,7 +1685,7 @@ const JR_AUDIO=(()=>{
   }
   return players[k];
  }
- function play(a){try{a.__jrWanted=true;return a.play()}catch(e){return null}}
+ function play(a){try{a.__jrWanted=true;const p=a.play();if(p&&p.catch)p.catch(()=>{});return p}catch(e){return null}}
  function unlock(){
   if(unlocked||unlockPending)return;
   try{
