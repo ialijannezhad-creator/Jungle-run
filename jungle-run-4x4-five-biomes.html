@@ -1074,7 +1074,7 @@ let playerHitUntil=0,lastImpactAt=-Infinity;
 function hitRival(r,dx){
  if(r.crashed)return;
  r.crashed=true;r.crashAt=time;r.respawnAt=time+5;r.crashDir=Math.sign(dx)||(s.steer>=0?1:-1);r.baseY=r.group.position.y;r.finishedAt=null;
- playerHitUntil=time+.72;if(typeof JR_AUDIO!=='undefined')JR_AUDIO.impact(1);
+ playerHitUntil=time+.72;if(typeof JR_AUDIO!=='undefined')JR_AUDIO.impact(Math.min(1,.25+s.v/40));
  const side=Math.sign(dx)||(s.steer>=0?1:-1);s.x+=side*.55;if(s.v>14){s.vy=4.5;s.y+=.2}s.v*=.8;s.yaw+=side*.10;
  shedParts(r,side);if(!crashCine){beginCrashCinematic(r,side);crashCine.r=r}$('impactMsg').textContent='IMPACT!  ·  SLOW MOTION';$('impactMsg').classList.add('show');clearTimeout(window.__jrImpactTimer);window.__jrImpactTimer=setTimeout(()=>$('impactMsg').classList.remove('show'),1800);
 }
@@ -1585,7 +1585,7 @@ function step(dt,realDt=dt){
   s.yaw=Math.max(road-1,Math.min(road+1,s.yaw));
   if(s.hd===undefined||air)s.hd=s.yaw;s.hd+=(s.yaw-s.hd)*Math.min(1,dt*sf.slide);
   s.x+=Math.sin(s.hd)*s.v*dt;s.z+=Math.cos(s.hd)*s.v*dt;
-  const hit=collide(s.x,s.z);if(hit){s.x+=hit[0];s.z+=hit[1];s.v*=Math.max(0,1-2.5*dt);if(racing&&s.v>8&&time-lastImpactAt>.42){JR_AUDIO.impact(.58);lastImpactAt=time}}
+  const hit=collide(s.x,s.z);if(hit){s.x+=hit[0];s.z+=hit[1];s.v*=Math.max(0,1-2.5*dt);if(racing&&s.v>8&&time-lastImpactAt>.42){JR_AUDIO.impact(Math.min(1,.25+s.v/40));lastImpactAt=time}}
   if(onBridge(s.z)){const l=HALF-1.1,e=s.x-cx(s.z);if(Math.abs(e)>l)s.x=cx(s.z)+Math.sign(e)*l}
   const nd=s.x-cx(s.z);
   if(Math.abs(nd)>WALL){s.x=cx(s.z)+Math.sign(nd)*WALL;s.v*=1-1.5*dt;s.yaw+=(road-s.yaw)*Math.min(1,dt*6)}
@@ -1691,8 +1691,6 @@ const JR_AUDIO=(()=>{
  function unlock(){
   if(unlocked||unlockPending)return;
   try{
-   const C=window.AudioContext||window.webkitAudioContext;
-   if(C){if(!audioCtx)audioCtx=new C();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})}
    const a=get('music_menu');a.volume=0;a.__jrWanted=true;a.__jrUnlocking=true;unlockPending=true;
    const p=play(a);
    if(p&&p.then)p.then(()=>{unlocked=true;unlockPending=false;a.__jrUnlocking=false}).catch(()=>{unlockPending=false});
@@ -1721,10 +1719,10 @@ const JR_AUDIO=(()=>{
   if(settings.mute)return;
   const heavy=intensity>=.72;
   const primary=heavy?chooseTake('vehicleCrash',['crash_car_1','crash_car_2','crash_car_3','crash_mid']):chooseTake('bodyImpact',['body_1','body_2','crash_metal']);
-  oneShot(primary,heavy?.96:.7,heavy?1:.96,'effects');
+  oneShot(primary,heavy?.96:.7,heavy?(.92+Math.random()*.16):(.9+Math.random()*.18),'effects');
   if(heavy){
    const tail=chooseTake('impactTail',['crash_metal','body_1','body_2']);
-   window.setTimeout(()=>oneShot(tail,.38,.94,'effects'),145);
+   window.setTimeout(()=>oneShot(tail,.38,.86+Math.random()*.18,'effects'),145);
   }
  }
  function brakeSfx(rate=1){
