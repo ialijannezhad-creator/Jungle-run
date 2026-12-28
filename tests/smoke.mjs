@@ -39,7 +39,7 @@ try{
  await page.locator('#garageScreen [data-home]').click();await page.locator('#settingsBtn').click();
  await page.locator('#audioMusic').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await page.locator('#audioImpacts').evaluate(el=>{el.value='62';el.dispatchEvent(new Event('input',{bubbles:true}))});
- await page.locator('#reverseGearToggle').check();await page.locator('#crashMechanicsToggle').uncheck();await page.locator('#audioMute').check();
+ await page.locator('#reverseGearToggle').check();if(await page.locator('#reverseBtn').isVisible())throw new Error('Reverse button should stay hidden on settings screen');await page.locator('#crashMechanicsToggle').uncheck();await page.locator('#audioMute').check();
  const audioSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-audio-settings')));
  const drivingSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-driving-settings')));
  if(Math.round(audioSettings.music*100)!==35||Math.round(audioSettings.impacts*100)!==62||audioSettings.mute!==true)throw new Error('Audio settings were not persisted');
@@ -63,6 +63,8 @@ try{
  if(!crashPlaying)throw new Error('Recorded crash audio did not start: '+JSON.stringify(crashState));
  const dayLighting=await page.evaluate(()=>window.__jrLightingDebug());
  if(dayLighting.timeOfDay!=='sunset'||!dayLighting.environmentGodRaysVisible)throw new Error('Sunset god rays should remain visible: '+JSON.stringify(dayLighting));
+ const reflection=await page.evaluate(()=>window.__jrReflectionDebug());
+ if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
  await page.evaluate(()=>localStorage.setItem('jr-day','night'));await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
  const nightLighting=await page.evaluate(()=>window.__jrLightingDebug());
  if(nightLighting.environmentGodRaysVisible||nightLighting.headlightIntensity<=0)throw new Error('Night should hide environmental god rays but keep headlights: '+JSON.stringify(nightLighting));

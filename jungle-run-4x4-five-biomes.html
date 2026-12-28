@@ -1133,7 +1133,7 @@ function beginCrashCinematic(r,side){const p=r.group.position.clone();crashCine=
 function updateCrashCamera(dt){if(!crashCine)return;crashCine.elapsed+=dt;if(crashCine.elapsed>=crashCine.duration){crashCine=null;return;}const c=crashCine;if(c.r&&c.r.fling)c.target.lerp(new T.Vector3().set(s.x,s.y,s.z).lerp(c.r.fling.c,.65),Math.min(1,dt*6));const t=c.elapsed/c.duration,ease=t*t*(3-2*t),angle=c.angle+c.side*(shakeOn?.25+ease*2.35:.25),radius=10.5-1.5*Math.sin(Math.PI*t),height=3.2+1.1*Math.sin(Math.PI*t);cam.position.set(c.target.x+Math.sin(angle)*radius,c.target.y+height,c.target.z+Math.cos(angle)*radius);const k=shakeOn&&c.elapsed<.6?(.6-c.elapsed)*.5:0;cam.position.x+=(Math.random()-.5)*k;cam.position.y=Math.max(cam.position.y+(Math.random()-.5)*k,surf(cam.position.x,cam.position.z)+1.5);cam.lookAt(c.target.x,c.target.y+.45,c.target.z);}
 
 /* river water with a live planar reflection: the scene is drawn from below the surface each visible frame */
-const REF_SIZE=small?192:256,rt=new T.WebGLRenderTarget(REF_SIZE,REF_SIZE),mcam=new T.PerspectiveCamera(),clip=new T.Plane(new T.Vector3(0,1,0),1e5);
+const REF_SIZE=small?192:256,REFRESH_INTERVAL=small?1000/30:1000/45,rt=new T.WebGLRenderTarget(REF_SIZE,REF_SIZE),mcam=new T.PerspectiveCamera(),clip=new T.Plane(new T.Vector3(0,1,0),1e5);
 ren.clippingPlanes=[clip];
 const wu={tRefl:{value:rt.texture},uMat:{value:new T.Matrix4()},uTime:{value:0},uSun:{value:new T.Vector3(...dayDef.dir).normalize()},uHaze:{value:new T.Color(haze)}};
 const water=new T.Mesh(new T.PlaneGeometry(130,20),new T.ShaderMaterial({uniforms:wu,transparent:true,
@@ -1166,8 +1166,10 @@ function reflect(t,now){
   let r=RIVERS[0];for(const q of RIVERS)if(q>s.z-20){r=q;break}
   const L=level(r);water.position.set(cx(r),L,r);wu.uTime.value=t;
   water.visible=r-s.z<170&&r-s.z>-30;if(!water.visible)return;
-  /* Reuse the last reflection between captures to avoid an extra full-scene render every frame. */
-  if(now-lastReflectionAt<(small?125:70))return;
+  /* Refresh at 30 FPS on phones and 45 FPS on larger displays.
+     The mirror remains a low-resolution, far-LOD pass, but no longer trails
+     behind the main camera at the old 8 FPS mobile capture cadence. */
+  if(now-lastReflectionAt<REFRESH_INTERVAL)return;
   cam.updateMatrixWorld();cam.getWorldDirection(look);
   mcam.position.set(cam.position.x,2*L-cam.position.y,cam.position.z);mcam.up.set(0,-1,0);
   mcam.lookAt(cam.position.x+look.x*10,2*L-(cam.position.y+look.y*10),cam.position.z+look.z*10);
@@ -1546,7 +1548,7 @@ $('crashMechanicsToggle').checked=drivingSettings.crashMechanics;
 $('reverseGearToggle').onchange=()=>{
  drivingSettings.reverseEnabled=$('reverseGearToggle').checked;
  if(!drivingSettings.reverseEnabled){key.reverse=false;$('reverseBtn').classList.remove('on')}
- $('reverseBtn').hidden=!drivingSettings.reverseEnabled;saveDrivingSettings();
+ $('reverseBtn').hidden=!(drivingSettings.reverseEnabled&&(state==='race'||state==='count'));saveDrivingSettings();
 };
 $('crashMechanicsToggle').onchange=()=>{
  drivingSettings.crashMechanics=$('crashMechanicsToggle').checked;saveDrivingSettings();
@@ -1570,12 +1572,12 @@ if(best)$('best').textContent=fmt(best);
 let s,state='menu',count=0,time=0,menuFrameRendered=false;
 function reset(){clearTimeout(window.__jrImpactTimer);clearFx();playerHitUntil=0;raceWallClock=0;crashCine=null;debrisParts.length=0;debrisMesh.count=0;$('impactMsg').classList.remove('show');dirtU.uDirt.value=.1;s={x:cx(0),z:0,y:hy(0),vy:0,v:0,yaw:Math.atan((cx(1)-cx(-1))/2),steer:0};time=0;offRoadTime=0;maxSpeedReached=0;resetRivals();car.position.set(s.x,s.y,s.z);car.rotation.set(0,s.yaw,0);cam.position.set(s.x,s.y+5,-10)}
 reset();
-function startRace(challenge=null){activeChallenge=challenge;reset();state='count';count=3;menuFrameRendered=false;garageMode=false;perfFrames=0;perfAt=performance.now();$('menu').hidden=true;$('go').blur();}
+function startRace(challenge=null){activeChallenge=challenge;reset();state='count';count=3;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;menuFrameRendered=false;garageMode=false;perfFrames=0;perfAt=performance.now();$('menu').hidden=true;$('go').blur();}
 window.__jrStartRace=challenge=>startRace(challenge||null);
 $('go').onclick=()=>startRace();$('playBtn').onclick=()=>startRace();$('raceAgainBtn').onclick=()=>startRace(activeChallenge);$('challengeStartBtn').onclick=()=>{if(!challengeChoice){$('challengeChoice').textContent='Choose a challenge contract first.';return}startRace(challengeChoice)};
 $('garageBtn').onclick=()=>showScreen('garage');$('resultGarageBtn').onclick=()=>showScreen('garage');$('tracksBtn').onclick=()=>showScreen('track');$('settingsBtn').onclick=()=>showScreen('settings');$('challengesBtn').onclick=()=>showScreen('challenge');
 $('resultHomeBtn').onclick=()=>{state='menu';showScreen('home')};document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>showScreen('home'));
-function finish(){state='done';const rec=!best||time<best;if(rec){best=time;career.bestTimes[activeTrack.id]=time;saveCareer();$('best').textContent=fmt(best)}
+function finish(){state='done';$('reverseBtn').hidden=true;const rec=!best||time<best;if(rec){best=time;career.bestTimes[activeTrack.id]=time;saveCareer();$('best').textContent=fmt(best)}
  lastPlace=1+rivalCars.filter(r=>r.finishedAt!==null&&r.finishedAt<=time).length;
  const base=[0,400,300,200,120][Math.min(4,lastPlace)];let bonus=0,challengeText='';
  if(activeChallenge==='podium'&&lastPlace<=3){bonus=120;challengeText=' · Podium contract complete!'}
@@ -1586,6 +1588,7 @@ function finish(){state='done';const rec=!best||time<best;if(rec){best=time;care
  $('resultReward').textContent=lastReward;$('resultTotal').textContent=career.coins;$('coinHome').textContent=career.coins;$('rank').textContent=lastPlace+'/4';showScreen('result');}
 
 function step(dt,realDt=dt){
+  $('reverseBtn').hidden=!(drivingSettings.reverseEnabled&&(state==='race'||state==='count'));
   if(state==='race')raceWallClock+=realDt;
   if(state==='count'){
     count-=realDt;
@@ -1834,6 +1837,7 @@ const JR_AUDIO=(()=>{
 
 window.__jrAudioDebug=()=>JR_AUDIO.debugNow();
 window.__jrLightingDebug=()=>({timeOfDay:activeDay,environmentGodRaysVisible:rays.visible,headlightIntensity:lamp.intensity});
+window.__jrReflectionDebug=()=>({refreshIntervalMs:REFRESH_INTERVAL,resolution:REF_SIZE,lastCaptureAt:lastReflectionAt,waterVisible:water.visible});
 window.__jrDrivingDebug=()=>({reverseEnabled:drivingSettings.reverseEnabled,crashMechanics:drivingSettings.crashMechanics,reverseSpeed:s&&s.v<0});
 if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrTestCrashMechanic=()=>{const r=rivalCars[0];hitRival(r,1);return{enabled:drivingSettings.crashMechanics,crashed:r.crashed,cinematic:!!crashCine,debris:debrisParts.length}};
 if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrDebugImpact=()=>JR_AUDIO.impact(.96);
