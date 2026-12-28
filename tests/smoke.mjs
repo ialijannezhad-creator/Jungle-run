@@ -10,7 +10,7 @@ let browser;
 try{
  browser=await chromium.launch({headless:true,args:['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--disable-dev-shm-usage']});
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1}),pageErrors=[],audioResponses=[];
- page.on('pageerror',e=>pageErrors.push(e.message));page.on('response',r=>{if(r.url().includes('/assets/audio/'))audioResponses.push({url:r.url(),status:r.status()})});
+ page.on('pageerror',e=>pageErrors.push(e.message));page.on('console',m=>{if(m.type()==='error')pageErrors.push('console: '+m.text())});page.on('response',r=>{if(r.url().includes('/assets/audio/'))audioResponses.push({url:r.url(),status:r.status()})});
  await page.addInitScript(()=>localStorage.setItem('jr-career-v1',JSON.stringify({coins:10000,ownedCars:['trail'],car:'trail',paint:'amber',paints:['amber'],upgrades:{engine:0,tires:0,suspension:0,turbo:0,wheels:0},difficulty:'normal',sensitivity:1,bestTimes:{}})));
  await page.goto('http://127.0.0.1:4173/jungle-run-4x4-five-biomes.html',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.THREE,null,{timeout:30000});await page.locator('#homeScreen').waitFor({state:'visible'});
@@ -22,7 +22,8 @@ try{
  const cinderBox=await cinder.boundingBox(),actionBox=await page.locator('#carActionBtn').boundingBox();
  console.log('Garage hit targets:',JSON.stringify({cinderBox,actionBox,actionPosition:await page.locator('#carActionBtn').evaluate(el=>getComputedStyle(el).position)}));
  await cinder.click();
- if(await page.locator('#previewCarName').innerText()!=='Cinder Mini')throw new Error('3D preview selection did not update');
+ const previewName=await page.locator('#previewCarName').innerText();console.log('After selecting cinder:',JSON.stringify({previewName,pageErrors,selectedClass:await cinder.getAttribute('class')}));
+ if(previewName!=='Cinder Mini')throw new Error('3D preview selection did not update: '+previewName);
  await page.locator('#carActionBtn').click();let career=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-career-v1')));
  if(!career.ownedCars.includes('cinder')||career.car!=='cinder')throw new Error('Vehicle purchase was not persisted');
  await page.locator('[data-garage-tab="upgrades"]').click();await page.locator('[data-upgrade="brakes"]').click();
