@@ -1564,11 +1564,11 @@ const calm=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: red
 const hdrType=ren.capabilities.isWebGL2&&ren.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
 const frame=new T.WebGLRenderTarget(512,512,{type:hdrType}),mask=new T.WebGLRenderTarget(512,512),white=new T.MeshBasicMaterial({color:0xffffff});
 car.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)});
-const blurU={tFrame:{value:frame.texture},tMask:{value:mask.texture},uFocus:{value:new T.Vector2(.5,.55)},uAmount:{value:0},uAspect:{value:1},tBloom:{value:null},uBloomStep:{value:1/128},uTime:{value:0}};
+const blurU={tFrame:{value:frame.texture},tMask:{value:mask.texture},uFocus:{value:new T.Vector2(.5,.55)},uAmount:{value:0},uAspect:{value:1},tBloom:{value:null},uBloomStep:{value:1/128},uTime:{value:0},uPhotoLook:{value:0}};
 const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
 post.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:blurU,depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`uniform sampler2D tFrame,tMask,tBloom;uniform vec2 uFocus;uniform float uAmount,uAspect,uBloomStep,uTime;varying vec2 vUv;
+  fragmentShader:`uniform sampler2D tFrame,tMask,tBloom;uniform vec2 uFocus;uniform float uAmount,uAspect,uBloomStep,uTime,uPhotoLook;varying vec2 vUv;
     vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
     void main(){
       vec4 sharp=texture2D(tFrame,vUv);
@@ -1596,6 +1596,9 @@ post.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:blur
       c+=vec3(-.018,.008,.045)*pow(1.-l,2.)*smoothstep(0.,.12,l+.04);     /* cool shadows */
       c*=mix(vec3(1.),vec3(1.09,1.01,.88),smoothstep(.35,.85,l));         /* warm highlights */
       c*=1.-.38*smoothstep(.3,.78,length((vUv-.5)*vec2(.95,1.)));         /* vignette */
+      if(uPhotoLook>0.5&&uPhotoLook<1.5)c=c*vec3(1.10,1.015,.87)+vec3(.012,.002,-.012);
+      else if(uPhotoLook>=1.5&&uPhotoLook<2.5)c=c*vec3(.86,.97,1.12)+vec3(-.008,.004,.018);
+      else if(uPhotoLook>=2.5)c=vec3(dot(c,vec3(.2126,.7152,.0722)));
       float g=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.7,vec2(12.9898,78.233)))*43758.5453);
       gl_FragColor=vec4(c+(g-.5)*.045,1.);}`})));
 const small1=new T.WebGLRenderTarget(128,128,{type:hdrType,depthBuffer:false});
@@ -1620,7 +1623,7 @@ function draw(){
     bloom();ren.setRenderTarget(null);ren.render(post,flat);return;
   }
   ren.setRenderTarget(frame);ren.render(scene,cam);
-  const amount=calm?0:.11*smooth(6,31,Math.abs(s.v));blurU.uAmount.value=amount;
+  const amount=(calm||photoMode)?0:.11*smooth(6,31,Math.abs(s.v));blurU.uAmount.value=amount;
   if(amount>0){
     const bg=scene.background;scene.background=null;scene.overrideMaterial=white;cam.layers.set(1);ren.setClearColor(0x000000,1);
     ren.setRenderTarget(mask);ren.render(scene,cam);
@@ -1972,19 +1975,35 @@ $('homeScreen').hidden=false;app.classList.remove('garage-open');
 $('trackGrid').querySelectorAll('[data-track]').forEach(b=>b.classList.toggle('selected',b.dataset.track===activeTrack.id));
 updateGarageUI();
 let paused=false,shakeOn=safeGet('jr-shake','1')==='1';
+let photoMode=false,photoWasPaused=false,photoYaw=0,photoPitch=.16,photoDistance=14,photoDrag=false,photoLastX=0,photoLastY=0;
+function updatePhotoCamera(){if(!photoMode)return;const y=s.y+1.45,cp=Math.cos(photoPitch);cam.position.set(s.x+Math.sin(photoYaw)*photoDistance*cp,y+Math.sin(photoPitch)*photoDistance,s.z+Math.cos(photoYaw)*photoDistance*cp);cam.fov=52;cam.updateProjectionMatrix();cam.lookAt(s.x,y,s.z)}
+function closePhotoMode(){if(!photoMode)return;photoMode=false;photoDrag=false;app.classList.remove('photo-open');$('photoPanel').hidden=true;paused=photoWasPaused;blurU.uPhotoLook.value=0;if(!paused){cam.fov=baseFov;cam.updateProjectionMatrix()}}
+function openPhotoMode(){if(state!=='race'||paused||garageMode)return;photoWasPaused=paused;photoMode=true;paused=true;photoYaw=s.yaw+Math.PI;photoPitch=.16;photoDistance=14;$('photoZoom').value=Math.round((photoDistance-5)/24*100);$('photoPanel').hidden=false;app.classList.add('photo-open');updatePhotoCamera()}
 const ui=document.createElement('div');
 ui.innerHTML=`<style>#pz{position:fixed;top:calc(70px + env(safe-area-inset-top,0px));right:10px;z-index:50;width:52px;height:52px;border-radius:14px;border:2px solid #e9af42;background:#0d1c18dd;color:#fff;font:900 18px sans-serif}
 #pm{position:fixed;inset:0;z-index:60;background:#06100ddd;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}#pm[hidden],#pz[hidden]{display:none}
 #pm button{width:min(260px,80vw);padding:16px;border-radius:12px;border:0;background:#e9af42;color:#14211d;font:900 17px sans-serif}#carGrid{max-height:36vh;overflow-y:auto}</style>
 <button id="pz" aria-label="Pause race" hidden>❚❚</button><div id="pm" hidden><button id="pr">RESUME</button><button id="ps">RESTART</button><button id="ph">MAIN MENU</button></div>`;
 app.appendChild(ui);
-function setPause(v){if(v&&state!=='race'&&state!=='count')return;paused=v;for(const k in key)key[k]=false;$('pm').hidden=!v;$('ph').textContent='MAIN MENU'}
+const photoUi=document.createElement('div');
+photoUi.innerHTML="<style>\n#photoBtn{position:fixed;left:12px;top:calc(88px + env(safe-area-inset-top,0px));z-index:52;width:58px;height:46px;border:1px solid rgba(255,255,255,.55);border-radius:11px;background:rgba(8,20,16,.82);color:#fff;font:900 13px var(--face);box-shadow:0 4px 14px #0005}\n#photoBtn[hidden]{display:none}\n#photoPanel{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;width:min(520px,calc(100vw - 24px));padding:13px;border:1px solid rgba(255,255,255,.24);border-radius:15px;background:rgba(5,16,14,.91);backdrop-filter:blur(12px);box-shadow:0 14px 40px #0009;color:#fff;font:600 14px var(--face);display:grid;gap:10px;pointer-events:auto}\n#photoPanel[hidden]{display:none}\n#photoPanel .photoHead{display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:900;text-transform:uppercase}\n#photoPanel .photoTools{display:grid;grid-template-columns:1fr 1fr;gap:9px}\n#photoPanel label{display:grid;gap:4px;font-size:12px;letter-spacing:.04em}\n#photoPanel input,#photoPanel select{width:100%;accent-color:#ffc62e}\n#photoPanel button{border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:10px;background:rgba(255,255,255,.09);color:#fff;font:800 14px var(--face)}\n#photoPanel .photoActions{display:grid;grid-template-columns:1.2fr 1fr;gap:8px}\n#photoPanel #photoCapture{background:#ffc62e;color:#17221a;border-color:#ffc62e}\n#photoPanel .photoHint{font-size:11px;opacity:.72}\n#app.photo-open .hud,#app.photo-open #bar,#app.photo-open .pad,#app.photo-open #count,#app.photo-open #impactMsg,#app.photo-open #reverseBtn,#app.photo-open #pz{opacity:0;visibility:hidden}\n</style>\n<button id=\"photoBtn\" type=\"button\" aria-label=\"Open Photo Mode\">📷 PHOTO</button>\n<section id=\"photoPanel\" hidden>\n <div class=\"photoHead\"><span>PHOTO MODE</span><button id=\"photoCloseTop\" type=\"button\">✕</button></div>\n <div class=\"photoTools\">\n  <label>CAMERA DISTANCE <input id=\"photoZoom\" type=\"range\" min=\"0\" max=\"100\" value=\"38\"></label>\n  <label>LOOK FILTER <select id=\"photoLook\"><option value=\"0\">Natural</option><option value=\"1\">Golden Warm</option><option value=\"2\">Arctic Cool</option><option value=\"3\">Monochrome</option></select></label>\n </div>\n <div class=\"photoHint\">Drag the view to orbit the camera. Use the slider to change the distance.</div>\n <div class=\"photoActions\"><button id=\"photoCapture\" type=\"button\">SAVE PNG</button><button id=\"photoClose\" type=\"button\">RESUME DRIVE</button></div>\n</section>";
+app.appendChild(photoUi);
+$('photoBtn').onclick=openPhotoMode;$('photoClose').onclick=closePhotoMode;$('photoCloseTop').onclick=closePhotoMode;
+$('photoZoom').oninput=()=>{photoDistance=5+(+$('photoZoom').value/100)*24;updatePhotoCamera()};
+$('photoLook').onchange=()=>{blurU.uPhotoLook.value=+$('photoLook').value};
+$('photoCapture').onclick=()=>{try{const a=document.createElement('a');a.download='Jungle-Run-Photo-'+Date.now()+'.png';a.href=ren.domElement.toDataURL('image/png');a.click()}catch(e){console.error('Photo capture failed:',e)}};
+ren.domElement.addEventListener('pointerdown',e=>{if(!photoMode)return;photoDrag=true;photoLastX=e.clientX;photoLastY=e.clientY;ren.domElement.setPointerCapture?.(e.pointerId);e.preventDefault()});
+ren.domElement.addEventListener('pointermove',e=>{if(!photoMode||!photoDrag)return;photoYaw-=(e.clientX-photoLastX)*.006;photoPitch=Math.max(-.12,Math.min(.95,photoPitch+(e.clientY-photoLastY)*.004));photoLastX=e.clientX;photoLastY=e.clientY;updatePhotoCamera();e.preventDefault()});
+ren.domElement.addEventListener('pointerup',()=>{photoDrag=false});ren.domElement.addEventListener('pointercancel',()=>{photoDrag=false});
+ren.domElement.addEventListener('wheel',e=>{if(!photoMode)return;photoDistance=Math.max(5,Math.min(29,photoDistance+e.deltaY*.018));$('photoZoom').value=Math.round((photoDistance-5)/24*100);updatePhotoCamera();e.preventDefault()},{passive:false});
+window.__jrPhotoDebug=()=>({photoMode,paused,zoom:photoDistance,filter:blurU.uPhotoLook.value,cameraFov:cam.fov});
+function setPause(v){if(photoMode)closePhotoMode();if(v&&state!=='race'&&state!=='count')return;paused=v;for(const k in key)key[k]=false;$('pm').hidden=!v;$('ph').textContent='MAIN MENU'}
 $('pz').onclick=()=>setPause(true);$('pr').onclick=()=>setPause(false);
 $('ps').onclick=()=>{setPause(false);startRace(activeChallenge)};
 $('ph').onclick=()=>{if($('ph').textContent==='MAIN MENU'){$('ph').textContent='TAP AGAIN TO QUIT RACE';return}setPause(false);reset();state='menu';menuFrameRendered=false;showScreen('home')};
-setInterval(()=>{$('pz').hidden=paused||(state!=='race'&&state!=='count')},150);
+setInterval(()=>{$('pz').hidden=paused||(state!=='race'&&state!=='count');$('photoBtn').hidden=paused||(state!=='race'&&state!=='count')},150);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
-addEventListener('keydown',e=>{if(e.key==='Escape')setPause(!paused)});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(photoMode)closePhotoMode();else setPause(!paused)}});
 const sr=$('steerRange').closest('.settingRow'),sk=document.createElement('div');sk.className='settingRow';sk.innerHTML='<label for="shk">Crash camera shake</label><input id="shk" type="checkbox">';sr.after(sk);
 $('shk').checked=shakeOn;$('shk').onchange=()=>{shakeOn=$('shk').checked;safeSet('jr-shake',shakeOn?'1':'0')};
 
@@ -2143,7 +2162,7 @@ ren.setAnimationLoop(now=>{
     if(diag&&perfEl.textContent.indexOf('MENU:')!==0)perfEl.textContent='MENU: static scene (3D rendering paused)\nPress Play to resume';
     return;
   }
-  ren.info.reset();if(paused)return;
+  ren.info.reset();if(paused){if(photoMode){updatePhotoCamera();draw()}return;}
   const ct=crashCine?crashCine.elapsed:0,gameDt=crashCine?dt*(1-.55*smooth(0,.25,ct)*(1-smooth(2.4,3.6,ct))):dt;step(gameDt,realDt);updateDebris(gameDt);updateParts(gameDt);updateCrashCamera(dt);lens(dt);scheduleShadowUpdate();reflect(now/1000,now);draw();
   if(state==='menu'||state==='done'){
     menuFrameRendered=true;
