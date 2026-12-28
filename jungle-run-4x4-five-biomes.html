@@ -1058,7 +1058,7 @@ function resetRivals(){const factor=career.difficulty==='easy'?.88:career.diffic
  rivalCars.forEach((r,i)=>{r.z=[-16,-30,-44][i];r.startZ=r.z;r.speed=0;r.targetSpeed=[22.5,23.2,23.8][i]*factor;r.finishedAt=null;r.crashed=false;r.wheelAngle=0;r.fling=null;restoreParts(r);r.group.visible=true;r.group.rotation.set(0,0,0);r.group.position.set(cx(r.z)+r.lane,surf(cx(r.z)+r.lane,r.z),r.z);r.baseY=r.group.position.y;r.group.rotation.y=Math.atan((cx(r.z+1)-cx(r.z-1))/2);r.updateWheels()});
 }
 /* thrown rival: ballistic body with spin; its lowest corner rests on the surface */
-function startFling(r){const d=r.crashDir,hard=Math.min(1,s.v/28),g=r.group;
+function startFling(r){const d=r.crashDir,hard=Math.min(1,Math.abs(s.v)/28),g=r.group;
  r.fling={at:r.crashAt,c:g.position.clone().add(new T.Vector3(0,1.1,0)),v:new T.Vector3(d*(4+4*hard),7+5*hard,r.speed*.45+3),w:new T.Vector3(3.5+2*hard,d*2,-d*(5+3*hard))};r.speed=0}
 function stepFling(r,dt){const f=r.fling,g=r.group,hw=r.spec.width/2;
  f.v.y-=16*dt;f.c.addScaledVector(f.v,dt);const spin=f.w.length();
@@ -1083,8 +1083,8 @@ let playerHitUntil=0,lastImpactAt=-Infinity;
 function hitRival(r,dx){
  if(!drivingSettings.crashMechanics||r.crashed)return;
  r.crashed=true;r.crashAt=time;r.respawnAt=time+5;r.crashDir=Math.sign(dx)||(s.steer>=0?1:-1);r.baseY=r.group.position.y;r.finishedAt=null;
- playerHitUntil=time+.72;if(typeof JR_AUDIO!=='undefined')JR_AUDIO.impact(Math.min(1,.25+s.v/40));
- const side=Math.sign(dx)||(s.steer>=0?1:-1);s.x+=side*.55;if(s.v>14){s.vy=4.5;s.y+=.2}s.v*=.8;s.yaw+=side*.10;
+ playerHitUntil=time+.72;if(typeof JR_AUDIO!=='undefined')JR_AUDIO.impact(Math.min(1,.25+Math.abs(s.v)/40));
+ const side=Math.sign(dx)||(s.steer>=0?1:-1);s.x+=side*.55;if(Math.abs(s.v)>14){s.vy=4.5;s.y+=.2}s.v*=.8;s.yaw+=side*.10;
  shedParts(r,side);if(!crashCine){beginCrashCinematic(r,side);crashCine.r=r}$('impactMsg').textContent='IMPACT!  ·  SLOW MOTION';$('impactMsg').classList.add('show');clearTimeout(window.__jrImpactTimer);window.__jrImpactTimer=setTimeout(()=>$('impactMsg').classList.remove('show'),1800);
 }
 function resolveRivalCollisions(){
@@ -1117,7 +1117,7 @@ function fitParts(r){if(r.parts)return;const w=r.spec.width,zs=r.spec.profile.ma
   return{on,fly,x,z,v:new T.Vector3(),spin:new T.Vector3(),life:0}})}
 function shedParts(r,side){fitParts(r);r.group.updateMatrixWorld(true);
  /* the door on the struck side plus one bumper; a fast hit also takes the other bumper */
- const hit=[side>0?0:1,2];if(s.v>18)hit.push(3);
+ const hit=[side>0?0:1,2];if(Math.abs(s.v)>18)hit.push(3);
  for(const i of hit){const q=r.parts[i];q.on.getWorldPosition(q.fly.position);q.on.getWorldQuaternion(q.fly.quaternion);q.on.getWorldScale(q.fly.scale);
   q.on.visible=false;q.fly.visible=true;q.life=4;
   q.v.set(Math.sign(q.x)*3-side*2,3.2+Math.random()*2,r.speed*.55+Math.sign(q.z)*2.5);q.spin.set(Math.random()*7-3.5,Math.random()*7-3.5,Math.random()*7-3.5)}}
@@ -1357,7 +1357,7 @@ function draw(){
     bloom();ren.setRenderTarget(null);ren.render(post,flat);return;
   }
   ren.setRenderTarget(frame);ren.render(scene,cam);
-  const amount=calm?0:.11*smooth(6,31,s.v);blurU.uAmount.value=amount;
+  const amount=calm?0:.11*smooth(6,31,Math.abs(s.v));blurU.uAmount.value=amount;
   if(amount>0){
     const bg=scene.background;scene.background=null;scene.overrideMaterial=white;cam.layers.set(1);ren.setClearColor(0x000000,1);
     ren.setRenderTarget(mask);ren.render(scene,cam);
@@ -1369,7 +1369,7 @@ function draw(){
 }
 /* wider lens at speed */
 let baseFov=62;
-function lens(dt){const want=baseFov+(calm?0:11*smooth(8,31,s.v));
+function lens(dt){const want=baseFov+(calm?0:11*smooth(8,31,Math.abs(s.v)));
   cam.fov+=(want-cam.fov)*Math.min(1,dt*4);cam.updateProjectionMatrix();
   uPix.value=app.clientHeight*ren.getPixelRatio()/(2*Math.tan(cam.fov*Math.PI/360))}
 
