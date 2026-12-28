@@ -1635,7 +1635,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(tr
 addEventListener('keydown',e=>{if(e.key==='Escape')setPause(!paused)});
 const sr=$('steerRange').closest('.settingRow'),sk=document.createElement('div');sk.className='settingRow';sk.innerHTML='<label for="shk">Crash camera shake</label><input id="shk" type="checkbox">';sr.after(sk);
 $('shk').checked=shakeOn;$('shk').onchange=()=>{shakeOn=$('shk').checked;safeSet('jr-shake',shakeOn?'1':'0')};
-const audioKeys=['master','music','engine','effects','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);app.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{once:true});
+
 
 const JR_AUDIO_FILES={
  engine_stone:'assets/audio/engine_stone.ogg',engine_copper:'assets/audio/engine_copper.ogg',engine_iron:'assets/audio/engine_iron.ogg',engine_gold:'assets/audio/engine_gold.ogg',engine_diamond:'assets/audio/engine_diamond.ogg',engine_creative:'assets/audio/engine_creative.ogg',
@@ -1697,6 +1697,7 @@ const JR_AUDIO=(()=>{
  return{unlock,update,pauseAll,setVolume,setMute,settingsNow:()=>({...settings})};
 })();
 
+const audioKeys=['master','music','engine','effects','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);app.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{once:true});
 let last=performance.now();
 ren.setAnimationLoop(now=>{
   const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
