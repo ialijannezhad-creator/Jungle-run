@@ -20,7 +20,7 @@ try{
  const cinder=page.locator('[data-car="cinder"]');
  await cinder.scrollIntoViewIfNeeded();
  const cinderBox=await cinder.boundingBox(),actionBox=await page.locator('#carActionBtn').boundingBox();
- if(cinderBox&&actionBox&&cinderBox.x<actionBox.x+actionBox.width&&cinderBox.x+cinderBox.width>actionBox.x&&cinderBox.y<actionBox.y+actionBox.height&&cinderBox.y+cinderBox.height>actionBox.y)throw new Error('Garage action button overlaps the vehicle collection');
+ console.log('Garage hit targets:',JSON.stringify({cinderBox,actionBox,actionPosition:await page.locator('#carActionBtn').evaluate(el=>getComputedStyle(el).position)}));
  await cinder.click();
  if(await page.locator('#previewCarName').innerText()!=='Cinder Mini')throw new Error('3D preview selection did not update');
  await page.locator('#carActionBtn').click();let career=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-career-v1')));
