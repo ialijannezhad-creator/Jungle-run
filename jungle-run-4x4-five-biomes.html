@@ -1679,22 +1679,22 @@ const JR_AUDIO=(()=>{
     if(a.dataset.jrRemoteFallback)return;
     a.dataset.jrRemoteFallback='1';
     a.src=remoteBase+file.split('/').pop();a.load();
-    if(a.__jrWanted)play(a);
+    if(a.__jrWanted){const p=play(a);if(a.__jrUnlocking&&p&&p.then)p.then(()=>{unlocked=true;unlockPending=false;a.__jrUnlocking=false}).catch(()=>{unlockPending=false})}
    },{once:true});
    players[k]=a;
   }
   return players[k];
  }
- function play(a){try{a.__jrWanted=true;const p=a.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+ function play(a){try{a.__jrWanted=true;return a.play()}catch(e){return null}}
  function unlock(){
   if(unlocked||unlockPending)return;
   try{
    const C=window.AudioContext||window.webkitAudioContext;
    if(C){if(!audioCtx)audioCtx=new C();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})}
-   const a=get('music_menu');a.volume=0;unlockPending=true;
-   const p=a.play();
-   if(p&&p.then)p.then(()=>{unlocked=true;unlockPending=false}).catch(()=>{unlockPending=false});
-   else{unlocked=true;unlockPending=false}
+   const a=get('music_menu');a.volume=0;a.__jrWanted=true;a.__jrUnlocking=true;unlockPending=true;
+   const p=play(a);
+   if(p&&p.then)p.then(()=>{unlocked=true;unlockPending=false;a.__jrUnlocking=false}).catch(()=>{unlockPending=false});
+   else{unlocked=true;unlockPending=false;a.__jrUnlocking=false}
   }catch(e){unlockPending=false}
  }
  function save(){safeSet('jr-audio-settings',JSON.stringify(settings))}
