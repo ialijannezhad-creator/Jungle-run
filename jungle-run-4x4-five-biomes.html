@@ -2151,6 +2151,7 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrD
 const audioKeys=['master','music','engine','effects','impacts','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);document.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('touchstart',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('keydown',()=>JR_AUDIO.unlock(),{capture:true});
 window.__jrDebug=()=>({state,paused,garageMode,menuFrameRendered,count,time,speed:s&&s.v,playerZ:s&&s.z,reverseEnabled:drivingSettings.reverseEnabled,crashMechanics:drivingSettings.crashMechanics});
 window.__jrWorldDebug=()=>({worldMode:FREE_WORLD,freeRoam,worldLength:LEN,worldWidth:FREE_WORLD_HALF*2,region:FREE_WORLD?worldBiomeAt(s.z).name:null,roads:activeRoadPaths.length,secretRoutes:activeRoadPaths.filter(p=>p.secret).length,poiCount:FREE_WORLD_POIS.length,discovered:worldDiscovered.length,mapVisible:FREE_WORLD&&!$('worldMapHud').hidden});
+window.__jrTrackSecretDebug=()=>Object.fromEntries(Object.entries(TRACK_SECRET_ROADS).map(([id,paths])=>[id,paths.map(p=>({id:p.id,name:p.name,width:p.width}))]));
 let last=performance.now();
 ren.setAnimationLoop(now=>{
   const realDt=Math.max(.001,(now-last)/1000),dt=Math.min(.05,realDt);last=now;

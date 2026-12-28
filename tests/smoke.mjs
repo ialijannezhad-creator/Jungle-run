@@ -55,6 +55,20 @@ try{
  const crashToggleDebug=await page.evaluate(()=>window.__jrTestCrashMechanic());
  if(crashToggleDebug.enabled||crashToggleDebug.crashed||crashToggleDebug.cinematic||crashToggleDebug.debris)throw new Error('Crash mechanic toggle did not disable collision behavior: '+JSON.stringify(crashToggleDebug));
  console.log('After Play click:',JSON.stringify({menuHidden:await page.locator('#menu').evaluate(el=>el.hidden),count:await page.locator('#count').innerText(),time:await page.locator('#time').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));await page.keyboard.down('ArrowUp');await page.waitForTimeout(6000);await page.keyboard.up('ArrowUp');
+ await page.locator('#photoBtn').waitFor({state:'visible',timeout:5000});
+ await page.locator('#photoBtn').click();await page.locator('#photoPanel').waitFor({state:'visible'});
+ const photoOpen=await page.evaluate(()=>window.__jrPhotoDebug());
+ if(!photoOpen.photoMode||!photoOpen.paused)throw new Error('Photo Mode did not pause driving and open its camera: '+JSON.stringify(photoOpen));
+ await page.locator('#photoLook').selectOption('3');
+ const photoFilter=await page.evaluate(()=>window.__jrPhotoDebug());
+ if(photoFilter.filter!==3)throw new Error('Photo filter did not apply: '+JSON.stringify(photoFilter));
+ const photoDownloadPromise=page.waitForEvent('download',{timeout:10000});
+ await page.locator('#photoCapture').click();
+ const photoDownload=await photoDownloadPromise;
+ if(!photoDownload.suggestedFilename().endsWith('.png'))throw new Error('Photo Mode did not export a PNG image');
+ await page.locator('#photoClose').click();
+ await page.waitForFunction(()=>window.__jrPhotoDebug&&!window.__jrPhotoDebug().photoMode);
+
  const raceTime=await page.locator('#time').innerText();console.log('After race wait:',JSON.stringify({raceTime,count:await page.locator('#count').innerText(),speed:await page.locator('#spd').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));if(raceTime==='0:00.0')throw new Error('Race timer did not advance after starting');
  const audioState=await page.evaluate(()=>window.__jrAudioDebug());
  const enginePlaying=['engine_idle','engine_mid','engine_high'].some(k=>{const p=audioState.players[k];return p&&!p.paused&&p.volume>.02&&p.currentTime>.1});
@@ -71,6 +85,19 @@ try{
  await page.locator('#weatherSelect').selectOption('dust');await page.waitForTimeout(1400);const dustWeather=await page.evaluate(()=>window.__jrWeatherDebug());if(dustWeather.kind!=='dust'||!dustWeather.dustVisible||dustWeather.dustAlpha<.35||dustWeather.windSpeed<8||dustWeather.environmentGodRaysVisible||dustWeather.sunIntensity>=dustWeather.baseSunIntensity)throw new Error('Dust storm particles, strong wind, overcast or sun dimming did not activate: '+JSON.stringify(dustWeather));
  await page.locator('#weatherSelect').selectOption('rain');await page.waitForTimeout(900);
  await page.evaluate(()=>localStorage.setItem('jr-day','night'));await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
+ 
+ await page.evaluate(()=>localStorage.setItem('jr-world-mode','free'));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.__jrWorldDebug&&window.__jrWorldDebug().worldMode,null,{timeout:30000});
+ const preWorld=await page.evaluate(()=>window.__jrWorldDebug());
+ if(preWorld.worldLength!==5000||preWorld.worldWidth!==440||preWorld.roads<10||preWorld.secretRoutes<5||preWorld.poiCount<5)throw new Error('Free Roam world layout is incomplete: '+JSON.stringify(preWorld));
+ const secretTracks=await page.evaluate(()=>window.__jrTrackSecretDebug());
+ if(Object.keys(secretTracks).length!==5||Object.values(secretTracks).some(routes=>routes.length<2))throw new Error('Existing championship tracks are missing hidden routes: '+JSON.stringify(secretTracks));
+ await page.locator('#freeRoamBtn').click();
+ await page.waitForFunction(()=>window.__jrWorldDebug&&window.__jrWorldDebug().freeRoam,null,{timeout:10000});
+ const liveWorld=await page.evaluate(()=>({world:window.__jrWorldDebug(),game:window.__jrDebug(),mapHidden:document.querySelector('#worldMapHud').hidden,pageErrors}));
+ if(!liveWorld.world.mapVisible||liveWorld.mapHidden||liveWorld.game.state!=='race'||liveWorld.world.worldWidth<400)throw new Error('Free Roam failed to start with its live map: '+JSON.stringify(liveWorld));
+
  const nightLighting=await page.evaluate(()=>window.__jrLightingDebug());
  if(nightLighting.environmentGodRaysVisible||nightLighting.headlightIntensity<=0)throw new Error('Night should hide environmental god rays but keep headlights: '+JSON.stringify(nightLighting));
  const expected=['music_menu.ogg','music_garage.ogg','music_race.ogg','rain.ogg','engine-idle.wav','engine-mid.wav','engine-high.wav','crash-car-1.m4a','crash-car-2.m4a','crash-car-3.m4a'],requested=new Set(audioResponses.map(x=>x.url.split('/').pop()));
