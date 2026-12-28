@@ -47,7 +47,7 @@ try{
  if(drivingSettings.reverseEnabled!==true||drivingSettings.crashMechanics!==false)throw new Error('Driving settings were not persisted');
  await page.locator('#audioMute').uncheck();await page.locator('#settingsScreen [data-home]').click();
  await page.locator('#playBtn').click();await page.waitForFunction(()=>window.__jrAudioDebug&&window.__jrAudioDebug().unlocked,null,{timeout:10000});
- await page.waitForFunction(()=>window.__jrWeatherDebug&&window.__jrWeatherDebug().kind==='rain'&&window.__jrWeatherDebug().strength>.7,null,{timeout:8000});
+ await page.waitForTimeout(1800);const weatherStartup=await page.evaluate(()=>({weather:window.__jrWeatherDebug&&window.__jrWeatherDebug(),game:window.__jrDebug&&window.__jrDebug(),stored:localStorage.getItem('jr-weather-mode'),select:document.querySelector('#weatherSelect')?.value}));console.log('Weather startup diagnostics:',JSON.stringify(weatherStartup));if(!weatherStartup.weather||weatherStartup.weather.kind!=='rain'||weatherStartup.weather.strength<.7)throw new Error('Rain did not reach expected intensity: '+JSON.stringify(weatherStartup));
  await page.waitForFunction(()=>window.__jrDebug&&window.__jrDebug().state==='race',null,{timeout:10000});
  await page.keyboard.down('r');await page.waitForTimeout(1300);await page.keyboard.up('r');
  const reverseDebug=await page.evaluate(()=>window.__jrDebug());
