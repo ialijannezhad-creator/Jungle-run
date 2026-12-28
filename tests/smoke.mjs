@@ -108,7 +108,7 @@ await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
  if(Object.keys(secretTracks).length!==7||Object.values(secretTracks).some(routes=>routes.length<2))throw new Error('Existing championship tracks are missing hidden routes: '+JSON.stringify(secretTracks));
  await page.locator('#freeRoamBtn').click();
  await page.waitForFunction(()=>window.__jrWorldDebug&&window.__jrWorldDebug().freeRoam,null,{timeout:10000});
- const liveWorld=await page.evaluate(()=>({world:window.__jrWorldDebug(),game:window.__jrDebug(),mapHidden:document.querySelector('#worldMapHud').hidden,pageErrors}));
+ const liveWorld=await page.evaluate(()=>({world:window.__jrWorldDebug(),game:window.__jrDebug(),mapHidden:document.querySelector('#worldMapHud').hidden}));
  if(!liveWorld.world.mapVisible||liveWorld.mapHidden||liveWorld.game.state!=='race'||liveWorld.world.worldWidth<400)throw new Error('Free Roam failed to start with its live map: '+JSON.stringify(liveWorld));
 
  const nightLighting=await page.evaluate(()=>window.__jrLightingDebug());
