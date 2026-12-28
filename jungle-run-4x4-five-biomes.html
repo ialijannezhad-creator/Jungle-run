@@ -1315,7 +1315,7 @@ function updateWeather(dt){
  const fall=rain?27:snow?3.2:1.05,drift=dust?4.8:snow?.8:.18;
  for(let i=0;i<weatherCount;i++){
   const p=weatherParticles[i];
-  if(!p.ready||p.y<ground(p.x,p.z)+.6||p.z<s.z-15||p.z>s.z+34||Math.abs(p.x-s.x)>19){
+  if(!p.ready||p.y<s.y-2.5||p.z<s.z-15||p.z>s.z+34||Math.abs(p.x-s.x)>19){
    p.x=s.x+(Math.random()-.5)*28;p.y=s.y+4+Math.random()*13;p.z=s.z-8+Math.random()*40;p.ready=true;
   }
   p.y-=fall*dtSafe;p.x+=drift*dtSafe;if(rain)p.z-=Math.max(0,s.v)*.035*dtSafe;if(dust)p.z+=3.8*dtSafe;
@@ -1683,7 +1683,7 @@ function step(dt,realDt=dt){
     if(count<=0){time=Math.max(0,-count);state='race'}
   }else if(state==='race'){time+=realDt}
   if(state==='race'&&time>.8)$('count').textContent='';
-  updateWeather(dt);
+  updateWeather(realDt);
   const racing=state==='race',d=s.x-cx(s.z),off=Math.abs(d)>HALF;
   const mud=false,air=s.y>ground(s.x,s.z)+.15;
   const wade=RIVERS.some(r=>Math.abs(s.z-r)<9&&s.y<level(r));
