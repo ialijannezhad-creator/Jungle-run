@@ -1745,7 +1745,7 @@ function step(dt,realDt=dt){
   red.color.set(key.brake?0xff3020:0x8a1410);
 
   if(!air)throwMud(dt,fx,fz,mud,off);
-  drops.update(dt);mist.update(dt);spray.update(dt);updateClumps(dt);updateWeatherParticles(dt);
+  drops.update(dt);mist.update(dt);spray.update(dt);updateClumps(dt);
   const k=Math.min(1,dt*6),back=cam.aspect<1?9.5:8;
   const bx=s.x-fx*back,bz=s.z-fz*back;
   cam.position.x+=(bx-cam.position.x)*k;cam.position.z+=(bz-cam.position.z)*Math.min(1,dt*12);
