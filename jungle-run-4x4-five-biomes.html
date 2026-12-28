@@ -1848,7 +1848,7 @@ function updateWorldMap(realDt=0){
 }
 function startFreeRoam(){
  if(!FREE_WORLD){safeSet('jr-world-mode','free');location.reload();return}
- freeRoam=true;activeChallenge=null;reset();s.z=75;s.x=cx(s.z);s.y=ground(s.x,s.z)+stats().clearance;s.yaw=Math.atan((cx(s.z+1)-cx(s.z-1))/2);s.hd=s.yaw;car.position.set(s.x,s.y,s.z);car.rotation.set(0,s.yaw,0);cam.position.set(s.x,s.y+5,s.z-10);state='race';count=0;time=0;menuFrameRendered=false;garageMode=false;resetWeatherForRace();$('menu').hidden=true;$('worldMapHud').hidden=false;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;for(const k in key)key[k]=false;updateWorldMap(1);
+ freeRoam=true;activeChallenge=null;reset();rivalCars.forEach(r=>{r.group.visible=false;r.finishedAt=null;r.crashed=false});s.z=75;s.x=cx(s.z);s.y=ground(s.x,s.z)+stats().clearance;s.yaw=Math.atan((cx(s.z+1)-cx(s.z-1))/2);s.hd=s.yaw;car.position.set(s.x,s.y,s.z);car.rotation.set(0,s.yaw,0);cam.position.set(s.x,s.y+5,s.z-10);state='race';count=0;time=0;menuFrameRendered=false;garageMode=false;resetWeatherForRace();$('menu').hidden=true;$('worldMapHud').hidden=false;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;for(const k in key)key[k]=false;updateWorldMap(1);
 }
 
 /* race */

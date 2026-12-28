@@ -14,7 +14,7 @@ try{
  await page.addInitScript(()=>{localStorage.setItem('jr-weather-mode','rain');localStorage.setItem('jr-career-v1',JSON.stringify({coins:10000,ownedCars:['trail'],car:'trail',paint:'amber',paints:['amber'],upgrades:{engine:0,tires:0,suspension:0,turbo:0,wheels:0},difficulty:'normal',sensitivity:1,bestTimes:{}}))});
  await page.goto('http://127.0.0.1:4173/jungle-run-4x4-five-biomes.html',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.THREE,null,{timeout:30000});await page.locator('#homeScreen').waitFor({state:'visible'});
- if(await page.locator('canvas').count()!==1)throw new Error('Three.js canvas was not created');
+ if(await page.locator('#app > canvas').count()!==1)throw new Error('Main Three.js renderer canvas was not created: '+JSON.stringify({pageErrors,menu:await page.locator('#menu').innerText().catch(()=>''),startup:await page.locator('#msg').innerText().catch(()=>''),canvasCount:await page.locator('canvas').count()}));
  await page.locator('#garageBtn').click();await page.locator('#garageScreen').waitFor({state:'visible'});
  if(await page.locator('#carGrid .carCard').count()!==20)throw new Error('Garage should show exactly 20 cars');
  const cinder=page.locator('[data-car="cinder"]');
@@ -63,13 +63,11 @@ try{
  const crashState=await page.evaluate(()=>window.__jrAudioDebug());
  const crashPlaying=['crash_car_1','crash_car_2','crash_car_3'].some(k=>{const p=crashState.players[k];return p&&!p.paused&&p.volume>.02&&p.currentTime>.1});
  if(!crashPlaying)throw new Error('Recorded crash audio did not start: '+JSON.stringify(crashState));
- await page.locator('#weatherSelect').selectOption('clear');await page.waitForFunction(()=>window.__jrWeatherDebug&&window.__jrWeatherDebug().kind==='clear'&&window.__jrWeatherDebug().strength<.02,null,{timeout:10000});
- const dayLighting=await page.evaluate(()=>window.__jrLightingDebug());
- if(dayLighting.timeOfDay!=='sunset'||!dayLighting.environmentGodRaysVisible)throw new Error('Clear sunset god rays should remain visible: '+JSON.stringify(dayLighting));
- const reflection=await page.evaluate(()=>window.__jrReflectionDebug());
- if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
  const weather=await page.evaluate(()=>window.__jrWeatherDebug());
  if(weather.kind!=='rain'||weather.strength<.7||!weather.streaksVisible||weather.cloudCover<.6||weather.cloudDeckOpacity<.2||weather.sunIntensity>=weather.baseSunIntensity||weather.environmentGodRaysVisible||weather.grip.grip>=1||weather.grip.br>=1)throw new Error('Rain overcast, cloud deck, sun dimming, god-ray suppression or reduced grip/braking did not activate: '+JSON.stringify(weather));
+ await page.locator('#weatherSelect').selectOption('clear');await page.waitForFunction(()=>window.__jrWeatherDebug&&window.__jrWeatherDebug().kind==='clear'&&window.__jrWeatherDebug().strength<.02,null,{timeout:10000});
+ const dayLighting=await page.evaluate(()=>window.__jrLightingDebug());if(dayLighting.timeOfDay!=='sunset'||!dayLighting.environmentGodRaysVisible)throw new Error('Clear sunset god rays should remain visible: '+JSON.stringify(dayLighting));
+ const reflection=await page.evaluate(()=>window.__jrReflectionDebug());if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
  await page.locator('#weatherSelect').selectOption('dust');await page.waitForTimeout(1400);const dustWeather=await page.evaluate(()=>window.__jrWeatherDebug());if(dustWeather.kind!=='dust'||!dustWeather.dustVisible||dustWeather.dustAlpha<.35||dustWeather.windSpeed<8||dustWeather.environmentGodRaysVisible||dustWeather.sunIntensity>=dustWeather.baseSunIntensity)throw new Error('Dust storm particles, strong wind, overcast or sun dimming did not activate: '+JSON.stringify(dustWeather));
  await page.locator('#weatherSelect').selectOption('rain');await page.waitForTimeout(900);
  await page.evaluate(()=>localStorage.setItem('jr-day','night'));await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
