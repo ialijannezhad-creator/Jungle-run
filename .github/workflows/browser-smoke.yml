@@ -1,0 +1,25 @@
+name: Browser smoke tests
+on:
+  push:
+    branches:
+      - gameplay-garage-audio-overhaul
+  pull_request:
+    branches:
+      - main
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke test
+        run: node tests/smoke.mjs
