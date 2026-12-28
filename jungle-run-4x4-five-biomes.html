@@ -1090,7 +1090,7 @@ function resolveRivalCollisions(){
  for(let i=0;i<rivalCars.length;i++)for(let j=i+1;j<rivalCars.length;j++){
    const a=rivalCars[i],b=rivalCars[j];if(a.crashed||b.crashed)continue;
    const dx=(cx(a.z)+a.lane)-(cx(b.z)+b.lane),dz=a.z-b.z;
-   if(Math.abs(dx)<1.9&&Math.abs(dz)<3.1){const victim=Math.abs(a.speed-b.speed)<.5?b:(a.speed>b.speed?b:a);victim.crashed=true;victim.crashAt=time;victim.respawnAt=time+5;victim.crashDir=Math.sign(dx)||1;victim.baseY=victim.group.position.y;victim.finishedAt=null;}
+   if(Math.abs(dx)<1.9&&Math.abs(dz)<3.1){const victim=Math.abs(a.speed-b.speed)<.5?b:(a.speed>b.speed?b:a);victim.crashed=true;victim.crashAt=time;victim.respawnAt=time+5;victim.crashDir=Math.sign(dx)||1;victim.baseY=victim.group.position.y;victim.finishedAt=null;if(typeof JR_AUDIO!=='undefined')JR_AUDIO.impact(Math.min(1,.3+Math.abs(a.speed-b.speed)/28),.42);}
  }
 }
 
@@ -1284,7 +1284,7 @@ const rays=new T.Mesh(rg,new T.ShaderMaterial({uniforms:beamU,transparent:true,d
     void main(){float across=pow(max(0.,1.-vS*vS),1.5);float ends=smoothstep(0.,.2,vT)*(1.-smoothstep(.55,1.,vT));
       float streak=.78+.22*sin(vS*8.+vPh*7.+uTime*.8+vT*5.);
       gl_FragColor=vec4(1.,.66,.33,across*ends*streak*vA*.2);}`}));
-rays.frustumCulled=false;scene.add(rays);
+rays.frustumCulled=false;rays.visible=activeDay!=='night';scene.add(rays);
 
 /* motion blur: the frame is smeared outward from the road ahead, except where a mask says "car" */
 const calm=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1670,32 +1670,44 @@ const JR_AUDIO_FILES={
 const JR_AUDIO=(()=>{
  const defaults={master:.82,music:.52,engine:.8,effects:.76,environment:.46,mute:false};
  let settings={...defaults};try{settings={...defaults,...JSON.parse(safeGet('jr-audio-settings','{}'))}}catch(e){}
- const players={};let unlocked=false,unlockPending=false,musicKey='',wasWater=false,wasBrake=false,wasAir=false,lastTakes=Object.create(null);
+ const players={};let unlocked=false,musicKey='',wasWater=false,wasBrake=false,wasAir=false,lastTakes=Object.create(null);
  const remoteBase='https://raw.githubusercontent.com/ialijannezhad-creator/Jungle-run/gameplay-garage-audio-overhaul/assets/audio/';
  function category(k){if(k.indexOf('music_')===0)return'music';if(k.indexOf('engine_')===0)return'engine';if(['forest','birds','cicadas','crickets','water','waves','wind','rain'].includes(k))return'environment';return'effects'}
  function get(k,loop=true){
   if(!players[k]){
    const file=JR_AUDIO_FILES[k],a=new Audio(new URL(file,document.baseURI).href);
-   a.preload='none';a.loop=loop;a.volume=0;a.__jrWanted=false;
+   a.preload=k.indexOf('engine_')===0?'auto':'none';a.loop=loop;a.volume=0;a.__jrWanted=false;
    a.addEventListener('error',()=>{
     if(a.dataset.jrRemoteFallback)return;
     a.dataset.jrRemoteFallback='1';
     a.src=remoteBase+file.split('/').pop();a.load();
-    if(a.__jrWanted){const p=play(a);if(a.__jrUnlocking&&p&&p.then)p.then(()=>{unlocked=true;unlockPending=false;a.__jrUnlocking=false}).catch(()=>{unlockPending=false})}
+    if(a.__jrWanted)play(a);
    },{once:true});
    players[k]=a;
   }
   return players[k];
  }
- function play(a){try{a.__jrWanted=true;const p=a.play();if(p&&p.catch)p.catch(()=>{});return p}catch(e){return null}}
- function unlock(){
-  if(unlocked||unlockPending)return;
+ function play(a){
   try{
-   const a=get('music_menu');a.volume=0;a.__jrWanted=true;a.__jrUnlocking=true;unlockPending=true;
-   const p=play(a);
-   if(p&&p.then)p.then(()=>{unlocked=true;unlockPending=false;a.__jrUnlocking=false}).catch(()=>{unlockPending=false});
-   else{unlocked=true;unlockPending=false;a.__jrUnlocking=false}
-  }catch(e){unlockPending=false}
+   a.__jrWanted=true;
+   const p=a.play();
+   if(p&&p.catch)p.catch(e=>{a.__jrPlayError=String(e&&e.name||e).slice(0,120)});
+   return p;
+  }catch(e){a.__jrPlayError=String(e&&e.name||e).slice(0,120);return null}
+ }
+ function unlock(){
+  if(unlocked)return;
+  /* Unlock on the first real user gesture with a small recorded engine sample.
+     Do not make every game sound wait for the multi-megabyte menu soundtrack. */
+  unlocked=true;
+  try{
+   const prime=get('engine_idle',true);prime.preload='auto';prime.volume=0;play(prime);
+   const essential=['engine_idle','engine_mid','engine_high','crash_car_1','crash_car_2','crash_car_3','crash_mid','crash_metal','body_1','body_2','skid','landing','upgrade_ratchet','upgrade_wrench'];
+   essential.forEach(k=>{
+    const a=get(k,k.indexOf('engine_')===0);a.preload='auto';
+    if(a!==prime){try{a.load()}catch(e){}}
+   });
+  }catch(e){unlocked=true}
  }
  function save(){safeSet('jr-audio-settings',JSON.stringify(settings))}
  function setVolume(k,v){settings[k]=Math.max(0,Math.min(1,+v||0));save()}
@@ -1715,15 +1727,15 @@ const JR_AUDIO=(()=>{
   const previous=lastTakes[group],pool=keys.filter(k=>k!==previous),choices=pool.length?pool:keys;
   const pick=choices[Math.floor(Math.random()*choices.length)];lastTakes[group]=pick;return pick;
  }
- function impact(intensity=1){
+ function impact(intensity=1,gain=1){
   if(settings.mute)return;
   const heavy=intensity>=.72;
-  const primary=heavy?chooseTake('vehicleCrash',['crash_car_1','crash_car_2','crash_car_3','crash_mid']):chooseTake('bodyImpact',['body_1','body_2','crash_metal']);
-  oneShot(primary,heavy?.96:.7,heavy?(.92+Math.random()*.16):(.9+Math.random()*.18),'effects');
-  if(heavy){
-   const tail=chooseTake('impactTail',['crash_metal','body_1','body_2']);
-   window.setTimeout(()=>oneShot(tail,.38,.86+Math.random()*.18,'effects'),145);
-  }
+  /* Every vehicle collision begins with a real recorded car-crash take.
+     Body/metal recordings are layered afterwards, never substituted for it. */
+  const primary=chooseTake('vehicleCrash',['crash_car_1','crash_car_2','crash_car_3']);
+  oneShot(primary,Math.min(1,(heavy?.98:.84)*gain),heavy?(.92+Math.random()*.16):(.88+Math.random()*.18),'effects');
+  const tail=chooseTake('impactTail',heavy?['crash_mid','crash_metal','body_1','body_2']:['crash_mid','body_1','body_2']);
+  window.setTimeout(()=>oneShot(tail,Math.min(1,(heavy?.56:.38)*gain),.88+Math.random()*.2,'effects'),heavy?125:105);
  }
  function brakeSfx(rate=1){
   if(settings.mute)return;
@@ -1748,11 +1760,13 @@ const JR_AUDIO=(()=>{
   const active=beds[track]||beds.jungle,ambienceKeys=['forest','birds','cicadas','crickets','water','waves','wind','rain'];
   ambienceKeys.forEach(k=>{const entry=active.find(x=>x[0]===k);loopVol(k,inRace&&entry?entry[1]:0,dt,1,'environment')});
   const carSpec=CAR_MODELS[career.car]||CAR_MODELS.trail;
-  const speedRatio=Math.min(1,s.v/35),throttle=key.gas?1:0,rpm=Math.min(1,speedRatio*.82+throttle*.18),tone=carSpec.engineTone||1;
-  const idleWeight=1-smooth(.08,.38,rpm),midWeight=smooth(.14,.43,rpm)*(1-smooth(.58,.84,rpm)),highWeight=smooth(.56,.91,rpm);
-  loopVol('engine_idle',inRace?.56*idleWeight:0,dt,(.94+speedRatio*.1)*tone,'engine');
-  loopVol('engine_mid',inRace?.62*midWeight:0,dt,(.91+speedRatio*.19)*tone,'engine');
-  loopVol('engine_high',inRace?.68*highWeight:0,dt,(.9+speedRatio*.27)*tone,'engine');
+  const speedRatio=Math.max(0,Math.min(1,s.v/35)),throttle=inRace&&key.gas?1:0,rpm=Math.min(1,speedRatio*.78+throttle*.42),tone=carSpec.engineTone||1;
+  const idleWeight=1-smooth(.08,.34,rpm),midWeight=smooth(.14,.46,rpm)*(1-smooth(.56,.82,rpm)),highWeight=smooth(.58,.9,rpm);
+  /* Recorded idle / 2,000 RPM / 3,000 RPM engine takes crossfade with throttle
+     as well as road speed, so pressing GAS produces an audible rev immediately. */
+  loopVol('engine_idle',inRace?.48*idleWeight:0,dt,(.94+speedRatio*.1)*tone,'engine');
+  loopVol('engine_mid',inRace?.84*midWeight:0,dt,(.88+speedRatio*.22+throttle*.16)*tone,'engine');
+  loopVol('engine_high',inRace?.9*highWeight:0,dt,(.84+speedRatio*.3+throttle*.2)*tone,'engine');
   const waterNow=RIVERS.some(r=>Math.abs(s.z-r)<9&&s.y<level(r));
   const braking=inRace&&key.brake&&s.v>8,steering=inRace&&Math.abs(s.steer)>.5&&s.v>10;
   const bridge=onBridge(s.z),offRoad=Math.abs(s.x-cx(s.z))>HALF-1;
@@ -1766,9 +1780,20 @@ const JR_AUDIO=(()=>{
   if(inRace&&wasAir&&!airborne)oneShot('landing',.55,1,'effects');
   wasWater=waterNow;wasBrake=!!braking;wasAir=airborne;
  }
- return{unlock,update,pauseAll,setVolume,setMute,oneShot,impact,brakeSfx,upgrade,settingsNow:()=>({...settings})};
+ return{
+  unlock,update,pauseAll,setVolume,setMute,oneShot,impact,brakeSfx,upgrade,
+  settingsNow:()=>({...settings}),
+  debugNow:()=>({unlocked,muted:settings.mute,players:Object.fromEntries(Object.entries(players).map(([k,a])=>[k,{
+   src:a.currentSrc||a.src,paused:a.paused,currentTime:Math.round((a.currentTime||0)*100)/100,
+   volume:Math.round(a.volume*100)/100,readyState:a.readyState,networkState:a.networkState,
+   error:a.error?a.error.code:null,playError:a.__jrPlayError||null
+  }]))})
+ };
 })();
 
+window.__jrAudioDebug=()=>JR_AUDIO.debugNow();
+window.__jrLightingDebug=()=>({timeOfDay:activeDay,environmentGodRaysVisible:rays.visible,headlightIntensity:lamp.intensity});
+if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrDebugImpact=()=>JR_AUDIO.impact(.96);
 const audioKeys=['master','music','engine','effects','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);document.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('touchstart',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('keydown',()=>JR_AUDIO.unlock(),{capture:true});
 window.__jrDebug=()=>({state,paused,garageMode,menuFrameRendered,count,time,speed:s&&s.v,playerZ:s&&s.z});
 let last=performance.now();
