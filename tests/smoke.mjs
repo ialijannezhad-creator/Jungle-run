@@ -22,7 +22,7 @@ try{
  const cinderBox=await cinder.boundingBox(),actionBox=await page.locator('#carActionBtn').boundingBox();
  console.log('Garage hit targets:',JSON.stringify({cinderBox,actionBox,actionPosition:await page.locator('#carActionBtn').evaluate(el=>getComputedStyle(el).position)}));
  await cinder.click();
- const previewName=await page.locator('#previewCarName').innerText();console.log('After selecting cinder:',JSON.stringify({previewName,pageErrors,selectedClass:await cinder.getAttribute('class')}));
+ const previewName=await page.locator('#previewCarName').evaluate(el=>el.textContent);console.log('After selecting cinder:',JSON.stringify({previewName,pageErrors,selectedClass:await cinder.getAttribute('class')}));
  if(previewName!=='Cinder Mini')throw new Error('3D preview selection did not update: '+previewName);
  await page.locator('#carActionBtn').click();let career=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-career-v1')));
  if(!career.ownedCars.includes('cinder')||career.car!=='cinder')throw new Error('Vehicle purchase was not persisted');
