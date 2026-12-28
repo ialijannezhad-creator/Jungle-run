@@ -40,8 +40,8 @@ try{
  await page.locator('#audioMusic').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});await page.locator('#audioMute').check();
  const audioSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-audio-settings')));if(Math.round(audioSettings.music*100)!==35||audioSettings.mute!==true)throw new Error('Audio settings were not persisted');
  await page.locator('#audioMute').uncheck();await page.locator('#settingsScreen [data-home]').click();
- await page.locator('#playBtn').click();await page.keyboard.down('ArrowUp');await page.waitForTimeout(6000);await page.keyboard.up('ArrowUp');
- const raceTime=await page.locator('#time').innerText();if(raceTime==='0:00.0')throw new Error('Race timer did not advance after starting');
+ await page.locator('#playBtn').click();console.log('After Play click:',JSON.stringify({menuHidden:await page.locator('#menu').evaluate(el=>el.hidden),count:await page.locator('#count').innerText(),time:await page.locator('#time').innerText(),visible:await page.evaluate(()=>document.visibilityState),pageErrors}));await page.keyboard.down('ArrowUp');await page.waitForTimeout(6000);await page.keyboard.up('ArrowUp');
+ const raceTime=await page.locator('#time').innerText();console.log('After race wait:',JSON.stringify({raceTime,count:await page.locator('#count').innerText(),speed:await page.locator('#spd').innerText(),visible:await page.evaluate(()=>document.visibilityState),pageErrors}));if(raceTime==='0:00.0')throw new Error('Race timer did not advance after starting');
  const expected=['music_menu.ogg','music_garage.ogg','music_race.ogg','engine_stone.ogg'],requested=new Set(audioResponses.map(x=>x.url.split('/').pop()));
  const missing=expected.filter(x=>!requested.has(x));if(missing.length)throw new Error('Expected local audio not requested: '+missing.join(', '));
  if(audioResponses.some(x=>x.status!==200))throw new Error('An audio file returned a non-200 response');
