@@ -1604,9 +1604,70 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(tr
 addEventListener('keydown',e=>{if(e.key==='Escape')setPause(!paused)});
 const sr=$('steerRange').closest('.settingRow'),sk=document.createElement('div');sk.className='settingRow';sk.innerHTML='<label for="shk">Crash camera shake</label><input id="shk" type="checkbox">';sr.after(sk);
 $('shk').checked=shakeOn;$('shk').onchange=()=>{shakeOn=$('shk').checked;safeSet('jr-shake',shakeOn?'1':'0')};
+const audioKeys=['master','music','engine','effects','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);app.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{once:true});
+
+const JR_AUDIO_FILES={
+ engine_stone:'assets/audio/engine_stone.ogg',engine_copper:'assets/audio/engine_copper.ogg',engine_iron:'assets/audio/engine_iron.ogg',engine_gold:'assets/audio/engine_gold.ogg',engine_diamond:'assets/audio/engine_diamond.ogg',engine_creative:'assets/audio/engine_creative.ogg',
+ forest:'assets/audio/forest.ogg',birds:'assets/audio/birds.ogg',cicadas:'assets/audio/cicadas.ogg',crickets:'assets/audio/crickets.mp3',water:'assets/audio/water.ogg',waves:'assets/audio/waves.ogg',wind:'assets/audio/wind.ogg',rain:'assets/audio/rain.ogg',
+ skid:'assets/audio/skid.ogg',landing:'assets/audio/landing.ogg',
+ music_menu:'assets/audio/music_menu.ogg',music_garage:'assets/audio/music_garage.ogg',music_race:'assets/audio/music_race.ogg',music_results:'assets/audio/music_results.ogg'
+};
+const JR_AUDIO=(()=>{
+ const defaults={master:.82,music:.52,engine:.8,effects:.76,environment:.46,mute:false};
+ let settings={...defaults};try{settings={...defaults,...JSON.parse(safeGet('jr-audio-settings','{}'))}}catch(e){}
+ const players={};let unlocked=false,musicKey='',wasWater=false,wasBrake=false,wasAir=false;
+ const engineKeys=['engine_stone','engine_copper','engine_iron','engine_gold','engine_diamond','engine_creative'];
+ function category(k){if(k.indexOf('music_')===0)return'music';if(k.indexOf('engine_')===0)return'engine';if(['forest','birds','cicadas','crickets','water','waves','wind','rain'].includes(k))return'environment';return'effects'}
+ function get(k,loop=true){if(!players[k]){const a=new Audio(JR_AUDIO_FILES[k]);a.preload='none';a.loop=loop;a.volume=0;a.addEventListener('error',()=>{}, {once:true});players[k]=a}return players[k]}
+ function play(a){try{const p=a.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+ function unlock(){if(unlocked)return;unlocked=true;const a=get('music_menu');a.volume=0;play(a)}
+ function save(){safeSet('jr-audio-settings',JSON.stringify(settings))}
+ function setVolume(k,v){settings[k]=Math.max(0,Math.min(1,+v||0));save()}
+ function setMute(v){settings.mute=!!v;save();if(v)pauseAll()}
+ function scaled(group,volume){return settings.mute?0:Math.max(0,Math.min(1,volume*settings.master*settings[group]))}
+ function loopVol(k,want,dt,rate=1,group=category(k)){
+  const a=get(k,true),target=scaled(group,want);
+  if(target>.002&&a.paused)play(a);
+  a.playbackRate=Math.max(.65,Math.min(1.6,rate));
+  a.volume+=(target-a.volume)*Math.min(1,Math.max(.035,dt*3.1));
+  if(target<.002&&a.volume<.008&&!a.paused)a.pause();
+ }
+ function oneShot(k,v=1,rate=1,group='effects'){
+  if(settings.mute)return;const a=get(k,false);try{a.pause();a.currentTime=0;a.volume=scaled(group,v);a.playbackRate=rate;play(a)}catch(e){}
+ }
+ function pauseAll(){Object.values(players).forEach(a=>{try{a.pause()}catch(e){}})}
+ function update(dt){
+  if(!unlocked)return;if(paused){pauseAll();return}
+  const racing=state==='race'||state==='count',screen=garageMode?'garage':state==='done'?'results':racing?'race':'menu';
+  if(musicKey!==screen)musicKey=screen;
+  const musicMap={menu:'music_menu',garage:'music_garage',race:'music_race',results:'music_results'};
+  Object.entries(musicMap).forEach(([screenName,k])=>loopVol(k,screen===screenName?.55:0,dt,1,'music'));
+  const inRace=racing,track=activeTrack.id;
+  const beds={jungle:[['forest',.52],['birds',.28],['cicadas',.23],['water',.18]],canyon:[['wind',.62],['crickets',.1]],alpine:[['wind',.5],['rain',.18]],dunes:[['wind',.68],['crickets',.04]],delta:[['waves',.38],['water',.2],['birds',.2],['cicadas',.2],['crickets',.16]]};
+  const active=beds[track]||beds.jungle,ambienceKeys=['forest','birds','cicadas','crickets','water','waves','wind','rain'];
+  ambienceKeys.forEach(k=>{const entry=active.find(x=>x[0]===k);loopVol(k,inRace&&entry?entry[1]:0,dt,1,'environment')});
+  const carSpec=CAR_MODELS[career.car]||CAR_MODELS.trail;
+  const engine=carSpec.engineSound?'engine_'+carSpec.engineSound:(carSpec.grip>1.12?'engine_iron':carSpec.speed>2?'engine_diamond':carSpec.speed<0?'engine_stone':'engine_copper');
+  const speedRatio=Math.min(1,s.v/35),throttle=key.gas?1:0;
+  engineKeys.forEach(k=>loopVol(k,inRace&&k===engine?.24+speedRatio*.4+throttle*.26:0,dt,(.78+speedRatio*.72)*(carSpec.engineTone||1),'engine'));
+  const waterNow=RIVERS.some(r=>Math.abs(s.z-r)<9&&s.y<level(r));
+  const braking=inRace&&key.brake&&s.v>8,steering=inRace&&Math.abs(s.steer)>.5&&s.v>10;
+  const tyreRate=track==='alpine'?.82:track==='canyon'?1.18:track==='dunes'?1.06:track==='delta'?.9:.98;
+  const tyreVolume=inRace&&s.v>5?Math.min(.62,.10+speedRatio*.25+(braking?.25:0)+(steering?.13:0)):0;
+  loopVol('skid',tyreVolume,dt,tyreRate,'effects');
+  if(inRace&&waterNow&&!wasWater)oneShot('water',.82,.9,'environment');
+  if(braking&&!wasBrake)oneShot('skid',.45,tyreRate,'effects');
+  const airborne=s.y>ground(s.x,s.z)+.22;
+  if(inRace&&wasAir&&!airborne)oneShot('landing',.55,1,'effects');
+  wasWater=waterNow;wasBrake=!!braking;wasAir=airborne;
+ }
+ return{unlock,update,pauseAll,setVolume,setMute,settingsNow:()=>({...settings})};
+})();
+
 let last=performance.now();
 ren.setAnimationLoop(now=>{
   const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
+  JR_AUDIO.update(dt);
   if(garageMode){ren.info.reset();if(garageRotationEnabled)garageRotation+=dt*.32;ren.shadowMap.needsUpdate=true;draw();if(diag)perfEl.textContent='GARAGE: showroom preview\nRace scene paused';return;}
   if((state==='menu'||state==='done')&&menuFrameRendered){
     if(diag&&perfEl.textContent.indexOf('MENU:')!==0)perfEl.textContent='MENU: static scene (3D rendering paused)\nPress Play to resume';
