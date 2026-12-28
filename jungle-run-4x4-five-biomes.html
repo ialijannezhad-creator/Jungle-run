@@ -398,8 +398,9 @@ const ren=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance
 let diag=false;perfEl.style.display='none';
 const scene=new T.Scene(),haze=new T.Color(dayDef.haze).lerp(new T.Color(TR.haze),.2);scene.background=haze.clone();scene.fog=null; // scene fog disabled for clarity and lower fragment cost
 const cam=new T.PerspectiveCamera(65,1,.1,500);
-scene.add(new T.HemisphereLight(0xa9b6f0,0x4a3320,dayDef.hemi));
+const hemi=new T.HemisphereLight(0xa9b6f0,0x4a3320,dayDef.hemi);scene.add(hemi);
 const sun=new T.DirectionalLight(dayDef.sunHex,dayDef.sunPower);scene.add(sun,sun.target);
+const baseSunIntensity=dayDef.sunPower,baseHemiIntensity=dayDef.hemi;
 /* soft shadows: the shadow box travels with the car */
 const small=Math.min(screen.width,screen.height)<700,RES=small?320:768,BOX=38;
 ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;sun.castShadow=true;
@@ -411,6 +412,7 @@ function aimSun(x,y,z){const p=[x,y,z],dot=a=>a[0]*p[0]+a[1]*p[1]+a[2]*p[2];
   const a=dot(SR),b=dot(SU),c=dot(SL),q=[0,1,2].map(i=>SR[i]*a+SU[i]*b+SL[i]*c);
   sun.target.position.set(q[0],q[1],q[2]);sun.position.set(q[0]+SL[0]*110,q[1]+SL[1]*110,q[2]+SL[2]*110)}
 const fill=new T.DirectionalLight(dayDef.fill,dayDef.fillPower);fill.position.set(-.3,.5,-.8);scene.add(fill);
+const baseFillIntensity=dayDef.fillPower;
 const mat=(c,o={})=>new T.MeshLambertMaterial(Object.assign({color:c},o));
 
 /* procedural noise: one version shapes the ground (JS), its twin paints it and the car (GLSL) */
@@ -464,9 +466,18 @@ if(Math.min(screen.width,screen.height)>=700){
   catch(pmremError){console.warn('Optional PMREM environment skipped:',pmremError);scene.environment=null}
 }else scene.environment=null;
 startupStage='building terrain and vehicle scene';
-const dome=new T.Mesh(new T.SphereGeometry(380,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{tSky:{value:skyTex(ldrPx,T.LinearFilter)}},
-  vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform sampler2D tSky;varying vec3 vDir;void main(){vec3 d=normalize(vDir);gl_FragColor=texture2D(tSky,vec2(atan(d.z,d.x)/6.2831853+.5,asin(d.y)/3.1415927+.5));gl_FragColor.rgb+=vec3(${dayDef.dir[0]*5},${dayDef.dir[1]*5},${dayDef.dir[2]*5})*smoothstep(.9993,.9997,dot(d,normalize(vec3(${dayDef.dir.join(',')}))));}`}));
+const skyUniforms={
+ tSky:{value:skyTex(ldrPx,T.LinearFilter)},uCloudCover:{value:0},uCloudOpacity:{value:0},
+ uCloudDrift:{value:0},uCloudDark:{value:0},uDustHaze:{value:0},uSunOcclusion:{value:0}
+};
+const dome=new T.Mesh(new T.SphereGeometry(380,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniforms,
+ vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform sampler2D tSky;uniform float uCloudCover,uCloudOpacity,uCloudDrift,uCloudDark,uDustHaze,uSunOcclusion;varying vec3 vDir;\n'+
+ 'float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}\n'+
+ 'float skyNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(skyHash(i),skyHash(i+vec2(1.,0.)),f.x),mix(skyHash(i+vec2(0.,1.)),skyHash(i+vec2(1.,1.)),f.x),f.y);}\n'+
+ 'float skyFbm(vec2 p){return skyNoise(p)*.52+skyNoise(p*2.03+13.7)*.29+skyNoise(p*4.11-7.3)*.13+skyNoise(p*8.2+4.)*.06;}\n'+
+ 'void main(){vec3 d=normalize(vDir);vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5,asin(d.y)/3.1415927+.5);vec3 base=texture2D(tSky,uv).rgb;float horizon=smoothstep(-.16,.11,d.y)*(1.-smoothstep(.78,.97,d.y));vec2 cloudUV=d.xz/max(.24,d.y)*.021+vec2(uCloudDrift*.00018,-uCloudDrift*.00011);float n=skyFbm(cloudUV);float cloudShape=smoothstep(.23-uCloudCover*.17,.73-uCloudCover*.24,n);float cloudEdge=smoothstep(-.08,.12,d.y);float cloud=cloudShape*horizon*cloudEdge*uCloudOpacity;vec3 cloudColour=mix(vec3(.22,.26,.31),vec3(.62,.67,.71),smoothstep(.27,.78,n));cloudColour=mix(cloudColour,vec3(.55,.45,.34),uDustHaze);cloudColour*=1.-uCloudDark*.31;base=mix(base,cloudColour,clamp(cloud,0.,.98));gl_FragColor=vec4(base,1.);}'}));
+dome.renderOrder=-1;dome.frustumCulled=false;scene.add(dome);
 dome.renderOrder=-1;dome.frustumCulled=false;scene.add(dome);
 
 /* normal maps, baked from tiling height fields (sizes in metres) */
@@ -1190,7 +1201,7 @@ function reflect(t,now){
   for(const g of chunks)if(g.visible)for(const o of g.children)if(o.userData.vegetationLOD){
     restoreLOD.push([o,o.visible]);o.visible=o.userData.vegetationLOD==='far';
   }
-  const aux=[rays,drops,mist,spray,clumps],auxVisible=aux.map(o=>o.visible);
+  const aux=[rays,drops,mist,spray,clumps,weatherStreaks,weatherDust],auxVisible=aux.map(o=>o.visible);
   for(const o of aux)o.visible=false;
   /* Keep the high-detail main-camera shadow pass for after the mirror capture.
      The reflection reuses the previous shadow texture; the main frame refreshes it now. */
@@ -1258,11 +1269,28 @@ const rand=(a,b)=>a+Math.random()*(b-a),times=r=>Math.floor(r+Math.random());
 /* Dynamic weather: lightweight screen-space streaks, climate-aware transitions and wet/snow handling. */
 const weatherBaseFog={near:scene.fog.near,far:scene.fog.far,color:scene.fog.color.clone(),background:scene.background.clone()};
 const weatherTint=new T.Color(),weatherBackground=new T.Color();
-const weatherCount=small?112:240,weatherPositions=new Float32Array(weatherCount*6),weatherGeometry=new T.BufferGeometry();
+const weatherCount=small?160:320,weatherPositions=new Float32Array(weatherCount*6),weatherGeometry=new T.BufferGeometry();
 const weatherPositionAttr=new T.BufferAttribute(weatherPositions,3);weatherPositionAttr.setUsage(T.DynamicDrawUsage);
 weatherGeometry.setAttribute('position',weatherPositionAttr);weatherGeometry.setDrawRange(0,weatherCount*2);
 const weatherMaterial=new T.LineBasicMaterial({color:0xb8dff8,transparent:true,opacity:0,depthWrite:false});
 const weatherStreaks=new T.LineSegments(weatherGeometry,weatherMaterial);weatherStreaks.frustumCulled=false;weatherStreaks.renderOrder=4;weatherStreaks.visible=false;scene.add(weatherStreaks);
+const dustPositions=new Float32Array(weatherCount*3),dustGeometry=new T.BufferGeometry(),dustPositionAttr=new T.BufferAttribute(dustPositions,3);
+dustPositionAttr.setUsage(T.DynamicDrawUsage);dustGeometry.setAttribute('position',dustPositionAttr);dustGeometry.setDrawRange(0,weatherCount);
+const dustMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uAlpha:{value:0},uSize:{value:1},uDustColor:{value:new T.Color(0xc69b61)}},
+ vertexShader:'uniform float uSize;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(uSize*280./max(1.,-mv.z),2.,22.);}',
+ fragmentShader:'uniform float uAlpha;uniform vec3 uDustColor;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.28,1.,r))*uAlpha;if(a<.012)discard;gl_FragColor=vec4(uDustColor,a);}'});
+const weatherDust=new T.Points(dustGeometry,dustMaterial);weatherDust.frustumCulled=false;weatherDust.renderOrder=5;weatherDust.visible=false;scene.add(weatherDust);
+const weatherCloudGeometry=new T.SphereGeometry(1,8,6),weatherCloudMaterial=new T.MeshLambertMaterial({color:0x58616c,transparent:true,opacity:0,depthWrite:false});
+const cloudDeck=new T.InstancedMesh(weatherCloudGeometry,weatherCloudMaterial,48),cloudDummy=new T.Object3D();
+cloudDeck.frustumCulled=false;cloudDeck.castShadow=false;cloudDeck.receiveShadow=false;cloudDeck.renderOrder=1;
+for(let i=0;i<48;i++){
+ const a=i/48*Math.PI*2,r=62+Math.random()*105;
+ cloudDummy.position.set(Math.cos(a)*r,24+Math.random()*20,Math.sin(a)*r);
+ cloudDummy.rotation.set(Math.random()*.15,Math.random()*6.28,Math.random()*.12);
+ cloudDummy.scale.set(12+Math.random()*20,3.8+Math.random()*5.5,10+Math.random()*22);
+ cloudDummy.updateMatrix();cloudDeck.setMatrixAt(i,cloudDummy.matrix);
+}
+cloudDeck.instanceMatrix.needsUpdate=true;scene.add(cloudDeck);
 const weatherParticles=Array.from({length:weatherCount},()=>({ready:false,x:0,y:0,z:0}));
 const WEATHER_VISUALS={
  clear:{icon:'☀',label:'CLEAR',near:weatherBaseFog.near,far:weatherBaseFog.far,color:0x9fb4a6,tint:0},
@@ -1293,8 +1321,12 @@ function resetWeatherForRace(){
  weatherKind=next;weatherTarget=next;weatherStrength=0;weatherPhase=weatherPower(next)>0?'in':'idle';
  weatherParticles.forEach(p=>p.ready=false);weatherStreaks.visible=false;syncWeatherHud();
 }
+let weatherWindSpeed=0,weatherWindX=0,weatherWindZ=0;
 function updateWeather(dt){
- if(weatherMode==='dynamic'&&state==='race'){weatherClock+=dt;if(weatherClock>=weatherNextAt){requestWeather(chooseDynamicWeather());weatherClock=0;weatherNextAt=29+Math.random()*16}}
+ if(weatherMode==='dynamic'&&state==='race'){
+  weatherClock+=dt;
+  if(weatherClock>=weatherNextAt){requestWeather(chooseDynamicWeather());weatherClock=0;weatherNextAt=29+Math.random()*16}
+ }
  if(weatherPhase==='out'){
   weatherStrength=Math.max(0,weatherStrength-dt*.52);
   if(weatherStrength<=.001){weatherKind=weatherTarget;weatherPhase=weatherPower(weatherKind)>0?'in':'idle';syncWeatherHud()}
@@ -1302,27 +1334,70 @@ function updateWeather(dt){
   weatherStrength=Math.min(weatherPower(weatherKind),weatherStrength+dt*.48);
   if(weatherStrength>=weatherPower(weatherKind)-.001)weatherPhase='steady';
  }
- const visual=WEATHER_VISUALS[weatherKind]||WEATHER_VISUALS.clear,tint=weatherStrength*visual.tint;
- scene.fog.near=weatherBaseFog.near+(visual.near-weatherBaseFog.near)*weatherStrength;
- scene.fog.far=weatherBaseFog.far+(visual.far-weatherBaseFog.far)*weatherStrength;
- weatherTint.setHex(visual.color);scene.fog.color.copy(weatherBaseFog.color).lerp(weatherTint,tint);
- weatherBackground.copy(weatherBaseFog.background).lerp(weatherTint,tint*.55);scene.background.copy(weatherBackground);
- const active=(state==='race'||state==='count')&&weatherStrength>.015&&['rain','snow','dust'].includes(weatherKind);
- weatherStreaks.visible=active;if(!active){weatherMaterial.opacity=0;return}
- weatherMaterial.color.setHex(weatherKind==='rain'?0xb8d8ec:weatherKind==='snow'?0xf0f6ff:0xd9b78c);
- weatherMaterial.opacity=weatherStrength*(weatherKind==='rain'?.52:weatherKind==='snow'?.78:.4);
- const pos=weatherPositions,dtSafe=Math.min(.05,Math.max(0,dt)),rain=weatherKind==='rain',snow=weatherKind==='snow',dust=weatherKind==='dust';
- const fall=rain?27:snow?3.2:1.05,drift=dust?4.8:snow?.8:.18;
+ const visual=WEATHER_VISUALS[weatherKind]||WEATHER_VISUALS.clear,w=weatherStrength;
+ const overcast=weatherKind==='rain'?.98:weatherKind==='snow'?.94:weatherKind==='fog'?.78:weatherKind==='dust'?.82:0;
+ const cloudOpacity=weatherKind==='clear'?0:weatherKind==='fog'?.66:.97;
+ const dustHaze=weatherKind==='dust'?.95:weatherKind==='fog'?.12:0;
+ scene.fog.near=weatherBaseFog.near+(visual.near-weatherBaseFog.near)*w;
+ scene.fog.far=weatherBaseFog.far+(visual.far-weatherBaseFog.far)*w;
+ weatherTint.setHex(visual.color);scene.fog.color.copy(weatherBaseFog.color).lerp(weatherTint,w*visual.tint);
+ weatherBackground.copy(weatherBaseFog.background).lerp(weatherTint,w*visual.tint*.55);scene.background.copy(weatherBackground);
+ skyUniforms.uCloudCover.value=overcast*w;
+ skyUniforms.uCloudOpacity.value=cloudOpacity*w;
+ skyUniforms.uCloudDark.value=(weatherKind==='rain'?.88:weatherKind==='snow'?.52:weatherKind==='fog'?.16:.36)*w;
+ skyUniforms.uDustHaze.value=dustHaze*w;
+ const gust=weatherKind==='dust'?19+Math.sin(dt_*.65)*7:weatherKind==='rain'?7.5:weatherKind==='snow'?3.8:weatherKind==='fog'?1.3:0;
+ weatherWindSpeed=gust*w;
+ weatherWindX=Math.cos(dt_*.11+.72)*weatherWindSpeed;
+ weatherWindZ=Math.sin(dt_*.11+.72)*weatherWindSpeed;
+ skyUniforms.uCloudDrift.value+=weatherWindSpeed*dt*1.8;
+ const solarDim=weatherKind==='rain'?.86:weatherKind==='snow'?.56:weatherKind==='fog'?.38:weatherKind==='dust'?.58:0;
+ sun.intensity=baseSunIntensity*(1-solarDim*w);
+ fill.intensity=baseFillIntensity*(1-(weatherKind==='rain'?.22:weatherKind==='dust'?.32:.12)*w);
+ hemi.intensity=baseHemiIntensity*(1-(weatherKind==='rain'?.17:weatherKind==='dust'?.24:.08)*w);
+ /* Sun shafts disappear under opaque storm cover; night always keeps its original headlamps. */
+ rays.visible=activeDay!=='night'&&weatherKind==='clear'&&w<.015;
+ const active=(state==='race'||state==='count')&&w>.015&&['rain','snow','dust'].includes(weatherKind);
+ weatherStreaks.visible=active;
+ weatherDust.visible=active&&weatherKind==='dust';
+ cloudDeck.visible=(state==='race'||state==='count')&&w>.025&&weatherKind!=='clear';
+ cloudDeck.position.set(s.x+weatherWindX*1.1,ground(s.x,s.z),s.z+weatherWindZ*1.1);
+ weatherCloudMaterial.color.setHex(weatherKind==='rain'?0x48515d:weatherKind==='snow'?0xb0bec7:weatherKind==='fog'?0x929da2:0xb18a58);
+ weatherCloudMaterial.opacity=cloudDeck.visible?w*(weatherKind==='rain'?.76:weatherKind==='dust'?.7:.38):0;
+ if(!active){weatherMaterial.opacity=0;dustMaterial.uniforms.uAlpha.value=0;return}
+ const rain=weatherKind==='rain',snow=weatherKind==='snow',dust=weatherKind==='dust';
+ weatherMaterial.color.setHex(rain?0xb8d8ec:snow?0xf0f6ff:0xe0bd82);
+ weatherMaterial.opacity=w*(rain?.68:snow?.82:.78);
+ dustMaterial.uniforms.uAlpha.value=dust?w*.74:0;
+ dustMaterial.uniforms.uSize.value=dust?1.22:.6;
+ dustMaterial.uniforms.uDustColor.value.setHex(0xcaa16b);
+ const pos=weatherPositions,dpos=dustPositions,dtSafe=Math.min(.05,Math.max(0,dt));
+ const fall=rain?30:snow?3.2:.32;
  for(let i=0;i<weatherCount;i++){
   const p=weatherParticles[i];
-  if(!p.ready||p.y<s.y-2.5||p.z<s.z-15||p.z>s.z+34||Math.abs(p.x-s.x)>19){
-   p.x=s.x+(Math.random()-.5)*28;p.y=s.y+4+Math.random()*13;p.z=s.z-8+Math.random()*40;p.ready=true;
+  const rangeX=dust?46:28,rangeZ=dust?62:42;
+  if(!p.ready||p.y<s.y-(dust?2:2.5)||p.z<s.z-(dust?54:15)||p.z>s.z+(dust?54:34)||Math.abs(p.x-s.x)>rangeX){
+   p.x=s.x+(Math.random()-.5)*rangeX*2;
+   p.y=s.y+(dust?Math.random()*12-1:4+Math.random()*13);
+   p.z=s.z+(Math.random()-.5)*rangeZ*2;p.ready=true;
   }
-  p.y-=fall*dtSafe;p.x+=drift*dtSafe;if(rain)p.z-=Math.max(0,s.v)*.035*dtSafe;if(dust)p.z+=3.8*dtSafe;
-  const k=i*6,tailY=rain?.58:snow?.13:.035,tailX=rain?-.12:dust?-.34:-.045,tailZ=rain?.16:dust?.22:.04;
-  pos[k]=p.x;pos[k+1]=p.y;pos[k+2]=p.z;pos[k+3]=p.x+tailX;pos[k+4]=p.y-tailY;pos[k+5]=p.z-tailZ;
+  if(dust){
+   p.x+=weatherWindX*dtSafe*(.9+Math.random()*.18);
+   p.z+=weatherWindZ*dtSafe*1.25;
+   p.y+=Math.sin(dt_*.9+i*1.71)*dtSafe*.24;
+  }else{
+   p.y-=fall*dtSafe;
+   p.x+=weatherWindX*dtSafe*.025;
+   p.z+=weatherWindZ*dtSafe*.025;
+   if(rain)p.z-=Math.max(0,s.v)*.035*dtSafe;
+  }
+  const k=i*6,tailY=rain?.72:snow?.14:.18;
+  const tailX=dust?-weatherWindX*.19:rain?-.12:-.045,tailZ=dust?-weatherWindZ*.24:rain?.16:.04;
+  pos[k]=p.x;pos[k+1]=p.y;pos[k+2]=p.z;
+  pos[k+3]=p.x+tailX;pos[k+4]=p.y-tailY;pos[k+5]=p.z-tailZ;
+  dpos[i*3]=p.x;dpos[i*3+1]=p.y;dpos[i*3+2]=p.z;
  }
- weatherPositionAttr.needsUpdate=true;
+ weatherPositionAttr.needsUpdate=true;dustPositionAttr.needsUpdate=true;
 }
 function weatherGrip(){
  const w=weatherStrength;
@@ -1926,7 +2001,7 @@ const JR_AUDIO=(()=>{
 
 window.__jrAudioDebug=()=>JR_AUDIO.debugNow();
 window.__jrLightingDebug=()=>({timeOfDay:activeDay,environmentGodRaysVisible:rays.visible,headlightIntensity:lamp.intensity});
-window.__jrWeatherDebug=()=>({mode:weatherMode,kind:weatherKind,target:weatherTarget,strength:Math.round(weatherStrength*100)/100,phase:weatherPhase,streaksVisible:weatherStreaks.visible,particleCount:weatherCount,grip:weatherGrip()});
+window.__jrWeatherDebug=()=>({mode:weatherMode,kind:weatherKind,target:weatherTarget,strength:Math.round(weatherStrength*100)/100,phase:weatherPhase,cloudCover:Math.round(skyUniforms.uCloudCover.value*100)/100,cloudOpacity:Math.round(skyUniforms.uCloudOpacity.value*100)/100,cloudDeckVisible:cloudDeck.visible,cloudDeckOpacity:weatherCloudMaterial.opacity,dustVisible:weatherDust.visible,dustAlpha:dustMaterial.uniforms.uAlpha.value,windSpeed:Math.round(weatherWindSpeed*10)/10,sunIntensity:Math.round(sun.intensity*100)/100,baseSunIntensity:baseSunIntensity,environmentGodRaysVisible:rays.visible,streaksVisible:weatherStreaks.visible,particleCount:weatherCount,grip:weatherGrip()});
 window.__jrReflectionDebug=()=>({refreshIntervalMs:REFRESH_INTERVAL,resolution:REF_SIZE,lastCaptureAt:lastReflectionAt,waterVisible:water.visible});
 window.__jrDrivingDebug=()=>({reverseEnabled:drivingSettings.reverseEnabled,crashMechanics:drivingSettings.crashMechanics,reverseSpeed:s&&s.v<0});
 if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrTestCrashMechanic=()=>{const r=rivalCars[0];hitRival(r,1);return{enabled:drivingSettings.crashMechanics,crashed:r.crashed,cinematic:!!crashCine,debris:debrisParts.length}};

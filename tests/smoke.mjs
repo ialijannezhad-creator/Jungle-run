@@ -68,7 +68,9 @@ try{
  const reflection=await page.evaluate(()=>window.__jrReflectionDebug());
  if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
  const weather=await page.evaluate(()=>window.__jrWeatherDebug());
- if(weather.kind!=='rain'||weather.strength<.7||!weather.streaksVisible||weather.grip.grip>=1||weather.grip.br>=1)throw new Error('Rain weather effects or reduced grip/braking did not activate: '+JSON.stringify(weather));
+ if(weather.kind!=='rain'||weather.strength<.7||!weather.streaksVisible||weather.cloudCover<.6||weather.cloudDeckOpacity<.2||weather.sunIntensity>=weather.baseSunIntensity||weather.environmentGodRaysVisible||weather.grip.grip>=1||weather.grip.br>=1)throw new Error('Rain overcast, cloud deck, sun dimming, god-ray suppression or reduced grip/braking did not activate: '+JSON.stringify(weather));
+ await page.locator('#weatherSelect').selectOption('dust');await page.waitForTimeout(1400);const dustWeather=await page.evaluate(()=>window.__jrWeatherDebug());if(dustWeather.kind!=='dust'||!dustWeather.dustVisible||dustWeather.dustAlpha<.35||dustWeather.windSpeed<8||dustWeather.environmentGodRaysVisible||dustWeather.sunIntensity>=dustWeather.baseSunIntensity)throw new Error('Dust storm particles, strong wind, overcast or sun dimming did not activate: '+JSON.stringify(dustWeather));
+ await page.locator('#weatherSelect').selectOption('rain');await page.waitForTimeout(900);
  await page.evaluate(()=>localStorage.setItem('jr-day','night'));await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
  const nightLighting=await page.evaluate(()=>window.__jrLightingDebug());
  if(nightLighting.environmentGodRaysVisible||nightLighting.headlightIntensity<=0)throw new Error('Night should hide environmental god rays but keep headlights: '+JSON.stringify(nightLighting));
