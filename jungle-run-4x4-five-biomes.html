@@ -879,7 +879,7 @@ function courseLandmarks(){
  if(id==='coast'){
   const waterGeo=new T.PlaneGeometry(250,LEN+160,2,42);waterGeo.rotateX(-Math.PI/2);
   const waterMat=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,uniforms:{uTime:{value:0}},
-   vertexShader:'uniform float uTime;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;p.z+=sin(p.x*.055+uTime*1.35)*.22+sin(p.y*.018-uTime*.82)*.32;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
+   vertexShader:'uniform float uTime;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;p.y+=sin(p.x*.055+uTime*1.35)*.22+sin(p.z*.018-uTime*.82)*.32;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
    fragmentShader:'uniform float uTime;varying vec2 vUv;void main(){float wave=.5+.5*sin(vUv.x*85.+vUv.y*29.+uTime*1.8);vec3 deep=vec3(.025,.19,.25),shallow=vec3(.10,.43,.48);vec3 c=mix(deep,shallow,smoothstep(0.,.75,vUv.x))*(.88+.12*wave);float foam=smoothstep(.78,.96,wave)*smoothstep(.2,.8,vUv.x);c=mix(c,vec3(.68,.82,.78),foam*.38);gl_FragColor=vec4(c,.88);}'});
   const sea=new T.Mesh(waterGeo,waterMat);sea.position.set(-260,-5,LEN*.5);sea.frustumCulled=false;sea.renderOrder=1;sea.onBeforeRender=()=>{waterMat.uniforms.uTime.value=performance.now()*.001};scene.add(sea);
   const seaRock=mat(0x7d8178,{roughness:.98});
@@ -1441,7 +1441,7 @@ const WEATHER_VISUALS={
 function weatherPower(kind){return kind==='rain'?1:kind==='fog'?.92:kind==='snow'?.78:kind==='dust'?.72:0}
 function chooseDynamicWeather(){
  const climates={jungle:['clear','rain','rain','fog','clear'],delta:['clear','rain','rain','fog','clear'],alpine:['clear','snow','snow','fog','clear'],canyon:['clear','dust','dust','fog','clear'],dunes:['clear','dust','dust','fog','clear'],volcano:['clear','dust','dust','fog','rain'],coast:['clear','rain','fog','rain','clear']};
- const pool=climates[activeTrack.id]||climates.jungle;let next=pool[Math.floor(Math.random()*pool.length)];
+ const pool=climates[FREE_WORLD&&freeRoam?worldBiomeAt(s.z).id:activeTrack.id]||climates.jungle;let next=pool[Math.floor(Math.random()*pool.length)];
  if(next===weatherKind&&pool.length>1)next=pool[(pool.indexOf(next)+1+Math.floor(Math.random()*(pool.length-1)))%pool.length];
  return next;
 }
@@ -2191,6 +2191,7 @@ const audioKeys=['master','music','engine','effects','impacts','environment'];au
 window.__jrDebug=()=>({state,paused,garageMode,menuFrameRendered,count,time,speed:s&&s.v,playerZ:s&&s.z,reverseEnabled:drivingSettings.reverseEnabled,crashMechanics:drivingSettings.crashMechanics});
 window.__jrWorldDebug=()=>({worldMode:FREE_WORLD,freeRoam,worldLength:LEN,worldWidth:FREE_WORLD_HALF*2,region:FREE_WORLD?worldBiomeAt(s.z).name:null,roads:activeRoadPaths.length,secretRoutes:activeRoadPaths.filter(p=>p.secret).length,poiCount:FREE_WORLD_POIS.length,discovered:worldDiscovered.length,mapVisible:FREE_WORLD&&!$('worldMapHud').hidden});
 window.__jrTrackSecretDebug=()=>Object.fromEntries(Object.entries(TRACK_SECRET_ROADS).map(([id,paths])=>[id,paths.map(p=>({id:p.id,name:p.name,width:p.width}))]));
+window.__jrTrackDebug=()=>({id:TR.id,name:TR.name,roadSegments:roadSegments.length,secretRoutes:(TRACK_SECRET_ROADS[TR.id]||[]).length,volcanicFeatures:TR.id==='volcano',coastalWater:TR.id==='coast'});
 let last=performance.now();
 ren.setAnimationLoop(now=>{
   const realDt=Math.max(.001,(now-last)/1000),dt=Math.min(.05,realDt);last=now;

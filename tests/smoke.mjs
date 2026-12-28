@@ -84,7 +84,19 @@ try{
  const reflection=await page.evaluate(()=>window.__jrReflectionDebug());if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
  await page.evaluate(()=>{const e=document.querySelector('#weatherSelect');e.value='dust';e.dispatchEvent(new Event('change',{bubbles:true}))});await page.waitForTimeout(1400);const dustWeather=await page.evaluate(()=>window.__jrWeatherDebug());if(dustWeather.kind!=='dust'||!dustWeather.dustVisible||dustWeather.dustAlpha<.35||dustWeather.windSpeed<8||dustWeather.environmentGodRaysVisible||dustWeather.sunIntensity>=dustWeather.baseSunIntensity)throw new Error('Dust storm particles, strong wind, overcast or sun dimming did not activate: '+JSON.stringify(dustWeather));
  await page.evaluate(()=>{const e=document.querySelector('#weatherSelect');e.value='rain';e.dispatchEvent(new Event('change',{bubbles:true}))});await page.waitForTimeout(900);
- await page.evaluate(()=>localStorage.setItem('jr-day','night'));await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
+ 
+ for(const trackId of ['volcano','coast']){
+  await page.evaluate(id=>{localStorage.setItem('jr-world-mode','race');localStorage.setItem('jr-track',id)},trackId);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__jrTrackDebug&&window.__jrTrackDebug().roadSegments>0,null,{timeout:30000});
+  const trackInfo=await page.evaluate(()=>window.__jrTrackDebug());
+  if(trackInfo.id!==trackId||trackInfo.secretRoutes!==2||(trackId==='volcano'&&!trackInfo.volcanicFeatures)||(trackId==='coast'&&!trackInfo.coastalWater))throw new Error('Distinct track setup did not initialize: '+JSON.stringify(trackInfo));
+  if(pageErrors.length)throw new Error('Track '+trackId+' produced a JavaScript error: '+JSON.stringify(pageErrors));
+ }
+ await page.evaluate(()=>{localStorage.setItem('jr-day','night');localStorage.removeItem('jr-world-mode')});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.__jrLightingDebug,null,{timeout:30000});
+await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
  
  await page.evaluate(()=>localStorage.setItem('jr-world-mode','free'));
  await page.reload({waitUntil:'domcontentloaded'});
