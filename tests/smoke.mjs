@@ -37,10 +37,22 @@ try{
  if(!preview||!shelf||preview.y+preview.height>shelf.y+8)throw new Error('Garage preview overlaps the collection panel');
  const gridMetrics=await page.locator('#carGrid').evaluate(el=>({scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,overflowY:getComputedStyle(el).overflowY,height:getComputedStyle(el).height,maxHeight:getComputedStyle(el).maxHeight,children:el.children.length,rect:el.getBoundingClientRect().toJSON()}));console.log('Vehicle grid metrics:',JSON.stringify(gridMetrics));const scrollable=gridMetrics.scrollHeight>gridMetrics.clientHeight&&gridMetrics.overflowY!=='visible';if(!scrollable)throw new Error('Vehicle collection grid is not independently scrollable');
  await page.locator('#garageScreen [data-home]').click();await page.locator('#settingsBtn').click();
- await page.locator('#audioMusic').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});await page.locator('#audioMute').check();
- const audioSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-audio-settings')));if(Math.round(audioSettings.music*100)!==35||audioSettings.mute!==true)throw new Error('Audio settings were not persisted');
+ await page.locator('#audioMusic').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.locator('#audioImpacts').evaluate(el=>{el.value='62';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.locator('#reverseGearToggle').check();await page.locator('#crashMechanicsToggle').uncheck();await page.locator('#audioMute').check();
+ const audioSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-audio-settings')));
+ const drivingSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-driving-settings')));
+ if(Math.round(audioSettings.music*100)!==35||Math.round(audioSettings.impacts*100)!==62||audioSettings.mute!==true)throw new Error('Audio settings were not persisted');
+ if(drivingSettings.reverseEnabled!==true||drivingSettings.crashMechanics!==false)throw new Error('Driving settings were not persisted');
  await page.locator('#audioMute').uncheck();await page.locator('#settingsScreen [data-home]').click();
- await page.locator('#playBtn').click();await page.waitForFunction(()=>window.__jrAudioDebug&&window.__jrAudioDebug().unlocked,null,{timeout:10000});console.log('After Play click:',JSON.stringify({menuHidden:await page.locator('#menu').evaluate(el=>el.hidden),count:await page.locator('#count').innerText(),time:await page.locator('#time').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));await page.keyboard.down('ArrowUp');await page.waitForTimeout(6000);await page.keyboard.up('ArrowUp');
+ await page.locator('#playBtn').click();await page.waitForFunction(()=>window.__jrAudioDebug&&window.__jrAudioDebug().unlocked,null,{timeout:10000});
+ await page.waitForFunction(()=>window.__jrDebug&&window.__jrDebug().state==='race',null,{timeout:10000});
+ await page.keyboard.down('r');await page.waitForTimeout(1300);await page.keyboard.up('r');
+ const reverseDebug=await page.evaluate(()=>window.__jrDebug());
+ if(!(reverseDebug.speed<-.5))throw new Error('Reverse gear failed to move the car backwards: '+JSON.stringify(reverseDebug));
+ const crashToggleDebug=await page.evaluate(()=>window.__jrTestCrashMechanic());
+ if(crashToggleDebug.enabled||crashToggleDebug.crashed||crashToggleDebug.cinematic||crashToggleDebug.debris)throw new Error('Crash mechanic toggle did not disable collision behavior: '+JSON.stringify(crashToggleDebug));
+ console.log('After Play click:',JSON.stringify({menuHidden:await page.locator('#menu').evaluate(el=>el.hidden),count:await page.locator('#count').innerText(),time:await page.locator('#time').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));await page.keyboard.down('ArrowUp');await page.waitForTimeout(6000);await page.keyboard.up('ArrowUp');
  const raceTime=await page.locator('#time').innerText();console.log('After race wait:',JSON.stringify({raceTime,count:await page.locator('#count').innerText(),speed:await page.locator('#spd').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));if(raceTime==='0:00.0')throw new Error('Race timer did not advance after starting');
  const audioState=await page.evaluate(()=>window.__jrAudioDebug());
  const enginePlaying=['engine_idle','engine_mid','engine_high'].some(k=>{const p=audioState.players[k];return p&&!p.paused&&p.volume>.02&&p.currentTime>.1});
@@ -58,5 +70,5 @@ try{
  const missing=expected.filter(x=>!requested.has(x));if(missing.length)throw new Error('Expected local audio not requested: '+missing.join(', '));
  if(audioResponses.some(x=>x.status!==200))throw new Error('An audio file returned a non-200 response');
  if(pageErrors.length)throw new Error('Page runtime errors: '+pageErrors.join(' | '));
- console.log(JSON.stringify({status:'passed',cars:20,garageScroll:'passed',customization:'passed',audioSettings:'passed',audioRequests:[...requested],raceTimer:raceTime,pageErrors},null,2));
+ console.log(JSON.stringify({status:'passed',cars:20,garageScroll:'passed',customization:'passed',audioSettings:'passed',drivingSettings:'passed',reverseGear:'passed',crashMechanicToggle:'passed',audioRequests:[...requested],raceTimer:raceTime,pageErrors},null,2));
 }catch(error){console.error(error);process.exitCode=1}finally{if(browser)await browser.close();await new Promise(done=>server.close(done))}
