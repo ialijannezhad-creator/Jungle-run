@@ -2,6 +2,18 @@
 .garageTabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.garageTab{font-size:clamp(10px,2.8vw,14px);padding:9px 3px;white-space:nowrap}.garageScroll{overflow:hidden;padding:0}.garagePanel{height:100%;max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px;box-sizing:border-box}.garageDetailCard{margin-top:8px;padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:11px;background:rgba(255,255,255,.045);display:grid;gap:6px}.garageDetailCard strong{font-size:18px}.garageDetailCard span{font-size:12px;opacity:.82}.finishGrid,.wheelGrid,.accessoryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.finishCard,.wheelCard,.accessoryCard{border:1px solid rgba(255,255,255,.15);border-radius:10px;background:rgba(255,255,255,.055);padding:10px;text-align:left;display:flex;flex-direction:column;gap:5px;font-weight:800}.finishCard.selected,.wheelCard.selected,.accessoryCard.selected{border-color:var(--hi);background:rgba(255,198,46,.13)}.finishCard span,.wheelCard span,.accessoryCard span{font-size:11px;opacity:.75;font-weight:500}.garageOrbitBtn{pointer-events:auto;align-self:center;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(5,13,12,.72);padding:7px 13px;color:#fff;font-size:12px;font-weight:800}.garagePreview{pointer-events:auto;touch-action:pan-y;cursor:grab}.garagePreview:active{cursor:grabbing}.audioSettings{border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.04);padding:10px}.audioSettings h3{margin:0 0 6px;font-size:21px;text-transform:uppercase}.audioSettings .settingRow{padding:7px 0}.audioSettings input[type=range]{width:48%;max-width:48%;accent-color:var(--hi)}.audioHint{font-size:12px!important;opacity:.65!important}.carCard .carMeta{font-size:10px;color:#f5d276;letter-spacing:.04em;text-transform:uppercase}.upgradeCard .delta{color:#c6dfa7;font-size:11px}
 @media(max-width:560px){.garageTabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.garageTab{font-size:10px;padding:8px 1px}.garagePanel{padding:8px}.garagePreview{flex-basis:clamp(185px,31vh,300px)}.finishGrid,.wheelGrid,.accessoryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<style id="garage-scroll-shadow-sync-fix">
+/* Keep all five garage categories in one compact row; give content the scroll area. */
+#garageScreen .garageShelf{flex:1 1 0;min-height:0;overflow:hidden}
+#garageScreen .garageTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;flex:0 0 auto;overflow:hidden;padding:6px}
+#garageScreen .garageTab{min-width:0;padding:9px 2px;font-size:clamp(9px,2.65vw,13px);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:clip}
+#garageScreen .garageScroll{display:block;flex:1 1 0;min-height:0;height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:8px}
+#garageScreen .garagePanel{display:flex;flex-direction:column;min-height:max-content;width:100%;box-sizing:border-box;gap:10px;overflow:visible}
+#garageScreen .garagePanel[hidden]{display:none!important}
+#garageScreen #garageVehiclesPanel #carGrid{height:auto;max-height:none;min-height:0;overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+#garageScreen .garagePanel>.rowBetween,#garageScreen .garagePanel>.carGrid,#garageScreen .garagePanel>.upgradeGrid,#garageScreen .garagePanel>.paintGrid,#garageScreen .garagePanel>.finishGrid,#garageScreen .garagePanel>.wheelGrid,#garageScreen .garagePanel>.accessoryGrid,#garageScreen .garagePanel>.garageDetailCard,#garageScreen .garagePanel>#carActionBtn{flex:0 0 auto}
+@media(max-width:360px){#garageScreen .garageTabs{gap:2px;padding:5px}#garageScreen .garageTab{font-size:9px;padding:8px 1px}}
+</style>
 </head><body>
 <title>Jungle Run 4x4 - Offroad Championship</title>
 <meta name="claude:search" content="A 3D off-road time trial built with Three.js. Drive a 4x4, seen from behind, along a winding dirt road through jungle and beat your best time. Keyboard or touch controls. A rally-style driving game.">
@@ -1134,7 +1146,7 @@ let lastReflectionX=NaN,lastReflectionZ=NaN,lastReflectionYaw=NaN,lastReflection
 function scheduleShadowUpdate(now){
   const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);
   aimSun(s.x+fx*18,s.y,s.z+fz*18);
-  if(now-lastShadowAt>=(small?90:50)){
+  if(now-lastShadowAt>=(small?65:45)){
     ren.shadowMap.needsUpdate=true;
     lastShadowAt=now;
   }
@@ -1145,7 +1157,7 @@ function reflect(t,now){
   const L=level(r);water.position.set(cx(r),L,r);wu.uTime.value=t;
   water.visible=r-s.z<170&&r-s.z>-30;if(!water.visible)return;
   /* Reuse the last reflection between captures to avoid an extra full-scene render every frame. */
-  if(now-lastReflectionAt<(small?125:70))return;
+  if(now-lastReflectionAt<(small?85:60))return;
   cam.updateMatrixWorld();cam.getWorldDirection(look);
   mcam.position.set(cam.position.x,2*L-cam.position.y,cam.position.z);mcam.up.set(0,-1,0);
   mcam.lookAt(cam.position.x+look.x*10,2*L-(cam.position.y+look.y*10),cam.position.z+look.z*10);
@@ -1160,16 +1172,15 @@ function reflect(t,now){
   }
   const aux=[rays,drops,mist,spray,clumps],auxVisible=aux.map(o=>o.visible);
   for(const o of aux)o.visible=false;
-  /* Keep the high-detail main-camera shadow pass for after the mirror capture.
-     The reflection reuses the previous shadow texture; the main frame refreshes it now. */
-  const refreshMainShadow=ren.shadowMap.needsUpdate;
-  ren.shadowMap.needsUpdate=false;
+  /* Refresh the moving vehicle shadow in the same capture as the mirror.
+     This prevents the reflection from showing the car at its new position with
+     a shadow left behind at the previous capture position. */
+  ren.shadowMap.needsUpdate=true;
   try{ren.setRenderTarget(rt);ren.render(scene,mcam)}
   finally{
     ren.setRenderTarget(null);
     for(const [o,v] of restoreLOD)o.visible=v;
     aux.forEach((o,i)=>o.visible=auxVisible[i]);
-    ren.shadowMap.needsUpdate=refreshMainShadow;
     water.visible=true;dome.position.copy(cam.position);clip.constant=1e5;
   }
   lastReflectionX=cam.position.x;lastReflectionZ=cam.position.z;lastReflectionYaw=s.yaw;lastReflectionAt=now;
