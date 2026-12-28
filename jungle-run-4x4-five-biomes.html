@@ -1546,8 +1546,12 @@ function finish(){state='done';const rec=!best||time<best;if(rec){best=time;care
 
 function step(dt,realDt=dt){
   if(state==='race')raceWallClock+=realDt;
-  if(state==='count'){count-=dt;$('count').textContent=count>0?Math.ceil(count):'GO';if(count<=0){state='race'}}
-  if(state==='race'){time+=dt;if(time>.8)$('count').textContent=''}
+  if(state==='count'){
+    count-=realDt;
+    $('count').textContent=count>0?Math.ceil(count):'GO';
+    if(count<=0){time=Math.max(0,-count);state='race'}
+  }else if(state==='race'){time+=realDt}
+  if(state==='race'&&time>.8)$('count').textContent='';
   const racing=state==='race',d=s.x-cx(s.z),off=Math.abs(d)>HALF;
   const mud=false,air=s.y>ground(s.x,s.z)+.15;
   const wade=RIVERS.some(r=>Math.abs(s.z-r)<9&&s.y<level(r));
@@ -1702,7 +1706,7 @@ const audioKeys=['master','music','engine','effects','environment'];audioKeys.fo
 window.__jrDebug=()=>({state,paused,garageMode,menuFrameRendered,count,time,speed:s&&s.v,playerZ:s&&s.z});
 let last=performance.now();
 ren.setAnimationLoop(now=>{
-  const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
+  const realDt=Math.max(.001,(now-last)/1000),dt=Math.min(.05,realDt);last=now;
   JR_AUDIO.update(dt);
   if(garageMode){ren.info.reset();if(garageRotationEnabled)garageRotation+=dt*.32;if(garageTransition>0){const target=(CAR_MODELS[previewCarId]||CAR_MODELS.trail).scale;garagePreview.scale.setScalar(garagePreview.scale.x+(target-garagePreview.scale.x)*Math.min(1,dt*9));garageTransition=Math.max(0,garageTransition-dt);if(garageTransition===0)garagePreview.scale.setScalar(target)}ren.shadowMap.needsUpdate=true;draw();if(diag)perfEl.textContent='GARAGE: showroom preview\nRace scene paused';return;}
   if((state==='menu'||state==='done')&&menuFrameRendered){
@@ -1710,7 +1714,7 @@ ren.setAnimationLoop(now=>{
     return;
   }
   ren.info.reset();if(paused)return;
-  const ct=crashCine?crashCine.elapsed:0,gameDt=crashCine?dt*(1-.55*smooth(0,.25,ct)*(1-smooth(2.4,3.6,ct))):dt;step(gameDt,dt);updateDebris(gameDt);updateParts(gameDt);updateCrashCamera(dt);lens(dt);scheduleShadowUpdate(now);reflect(now/1000,now);draw();
+  const ct=crashCine?crashCine.elapsed:0,gameDt=crashCine?dt*(1-.55*smooth(0,.25,ct)*(1-smooth(2.4,3.6,ct))):dt;step(gameDt,realDt);updateDebris(gameDt);updateParts(gameDt);updateCrashCamera(dt);lens(dt);scheduleShadowUpdate(now);reflect(now/1000,now);draw();
   if(state==='menu'||state==='done'){
     menuFrameRendered=true;
     if(diag)perfEl.textContent='MENU: static scene (3D rendering paused)\n3D frame rendered once';
