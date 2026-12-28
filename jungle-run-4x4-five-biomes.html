@@ -1285,14 +1285,13 @@ function syncWeatherHud(){
 function requestWeather(next){
  if(!WEATHER_VISUALS[next])next='clear';weatherTarget=next;
  if(next===weatherKind){weatherPhase=weatherStrength>0?'steady':'idle';return}
- weatherPhase=weatherStrength>.025?'out':(weatherPower(next)>0?'in':'idle');
- if(weatherPhase==='idle'){weatherKind=next;weatherStrength=0}
+ if(weatherStrength>.025)weatherPhase='out';else{weatherKind=next;weatherPhase=weatherPower(next)>0?'in':'idle'}
  syncWeatherHud();
 }
 function resetWeatherForRace(){
  weatherClock=0;weatherNextAt=30+Math.random()*12;const next=weatherMode==='dynamic'?chooseDynamicWeather():weatherMode;
- weatherKind='clear';weatherTarget=next;weatherStrength=0;weatherPhase=weatherPower(next)>0?'in':'idle';
- if(weatherPhase==='idle')weatherKind=next;weatherParticles.forEach(p=>p.ready=false);weatherStreaks.visible=false;syncWeatherHud();
+ weatherKind=next;weatherTarget=next;weatherStrength=0;weatherPhase=weatherPower(next)>0?'in':'idle';
+ weatherParticles.forEach(p=>p.ready=false);weatherStreaks.visible=false;syncWeatherHud();
 }
 function updateWeather(dt){
  if(weatherMode==='dynamic'&&state==='race'){weatherClock+=dt;if(weatherClock>=weatherNextAt){requestWeather(chooseDynamicWeather());weatherClock=0;weatherNextAt=29+Math.random()*16}}
