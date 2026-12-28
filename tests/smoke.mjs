@@ -35,7 +35,7 @@ try{
  await page.locator('[data-garage-tab="vehicles"]').click();
  const preview=await page.locator('#garageScreen .garagePreview').boundingBox(),shelf=await page.locator('#garageScreen .garageShelf').boundingBox();
  if(!preview||!shelf||preview.y+preview.height>shelf.y+8)throw new Error('Garage preview overlaps the collection panel');
- const gridMetrics=await page.locator('#carGrid').evaluate(el=>({scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,overflowY:getComputedStyle(el).overflowY,height:getComputedStyle(el).height,maxHeight:getComputedStyle(el).maxHeight,children:el.children.length,rect:el.getBoundingClientRect().toJSON()}));console.log('Vehicle grid metrics:',JSON.stringify(gridMetrics));const scrollable=gridMetrics.scrollHeight>gridMetrics.clientHeight&&gridMetrics.overflowY!=='visible';if(!scrollable)throw new Error('Vehicle collection grid is not independently scrollable');
+ const scrollMetrics=await page.locator('#garageScroll').evaluate(el=>({scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,overflowY:getComputedStyle(el).overflowY,touchAction:getComputedStyle(el).touchAction,rect:el.getBoundingClientRect().toJSON()}));console.log('Garage scroll metrics:',JSON.stringify(scrollMetrics));const scrollable=scrollMetrics.scrollHeight>scrollMetrics.clientHeight&&scrollMetrics.overflowY==='auto';if(!scrollable)throw new Error('Garage content container is not vertically scrollable');
  await page.locator('#garageScreen [data-home]').click();await page.locator('#settingsBtn').click();
  await page.locator('#audioMusic').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await page.locator('#audioImpacts').evaluate(el=>{el.value='62';el.dispatchEvent(new Event('input',{bubbles:true}))});
