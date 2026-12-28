@@ -74,7 +74,7 @@ try{
  if(nightLighting.environmentGodRaysVisible||nightLighting.headlightIntensity<=0)throw new Error('Night should hide environmental god rays but keep headlights: '+JSON.stringify(nightLighting));
  const expected=['music_menu.ogg','music_garage.ogg','music_race.ogg','rain.ogg','engine-idle.wav','engine-mid.wav','engine-high.wav','crash-car-1.m4a','crash-car-2.m4a','crash-car-3.m4a'],requested=new Set(audioResponses.map(x=>x.url.split('/').pop()));
  const missing=expected.filter(x=>!requested.has(x));if(missing.length)throw new Error('Expected local audio not requested: '+missing.join(', '));
- const failedAudio=audioResponses.filter(x=>x.status!==200);if(failedAudio.length)throw new Error('An audio file returned a non-200 response: '+JSON.stringify(failedAudio));
+ const failedAudio=audioResponses.filter(x=>x.status!==200&&x.status!==206);if(failedAudio.length)throw new Error('An audio file returned an unsuccessful response: '+JSON.stringify(failedAudio));
  if(pageErrors.length)throw new Error('Page runtime errors: '+pageErrors.join(' | '));
  console.log(JSON.stringify({status:'passed',cars:20,garageScroll:'passed',customization:'passed',audioSettings:'passed',drivingSettings:'passed',reverseGear:'passed',crashMechanicToggle:'passed',audioRequests:[...requested],raceTimer:raceTime,pageErrors},null,2));
 }catch(error){console.error(error);process.exitCode=1}finally{if(browser)await browser.close();await new Promise(done=>server.close(done))}
