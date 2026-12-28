@@ -921,7 +921,7 @@ for(const [x,z] of[[-1.15,1.25],[1.15,1.25],[-1.15,-1.25],[1.15,-1.25]]){
 car.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
 
 /* showroom scene: the same detailed vehicle is previewed separately, so garage UI never touches race performance */
-let garageMode=false,garagePreview=null,garageRotation=0;
+let garageMode=false,garagePreview=null,garageRotation=0,garageRotationEnabled=true;
 const garageScene=new T.Scene();garageScene.background=new T.Color(0x101b1b);
 const garageCam=new T.PerspectiveCamera(36,1,.1,100);garageCam.position.set(5.8,4.2,13.2);garageCam.lookAt(0,-1.85,0);
 garageScene.add(new T.HemisphereLight(0xcad9ea,0x263128,.85));
@@ -1451,16 +1451,29 @@ const stats=()=>{const c=CAR_MODELS[career.car]||CAR_MODELS.trail,u=career.upgra
 function updateRivalRank(){const place=1+rivalCars.filter(r=>r.z>s.z).length;$('rank').textContent=place+'/4'}
 function showScreen(name){garageMode=name==='garage';app.classList.toggle('garage-open',garageMode);$('menu').classList.toggle('garageView',garageMode);['home','track','garage','settings','challenge','result'].forEach(k=>{const el=$(k+'Screen');if(el)el.hidden=k!==name});$('menu').hidden=false;menuFrameRendered=false;if(name==='garage'){setGarageTab('vehicles');updateGarageUI()}if(name==='home'){$('coinHome').textContent=career.coins;$('homeTrackText').textContent=activeTrack.name+' · '+dayDef.name+' · 1.5 km championship';}}
 function updateGarageUI(){
- $('coinGarage').textContent=career.coins;const p=CAR_MODELS[previewCarId]||CAR_MODELS.trail;$('previewCarName').textContent=p.name;$('previewCarDesc').textContent=p.desc;
- $('previewStats').innerHTML=`<span>TOP SPEED ${Math.round((31+p.speed)*10)/10}</span><span>GRIP ${p.grip.toFixed(2)}</span><span>${career.ownedCars.includes(previewCarId)?(career.car===previewCarId?'SELECTED':'OWNED'):'LOCKED · '+p.price+' ◆'}</span>`;
- $('carGrid').innerHTML=Object.entries(CAR_MODELS).map(([id,c])=>`<button class="carCard ${id===previewCarId?'selected':''}" data-car="${id}"><strong>${c.name}</strong><span>${c.desc}</span><i class="pill">${career.ownedCars.includes(id)?(career.car===id?'Selected':'Owned'):'◆ '+c.price}</i></button>`).join('');
- const owned=career.ownedCars.includes(previewCarId);$('carActionBtn').textContent=owned?(career.car===previewCarId?'Selected vehicle':'Select vehicle'):'Buy vehicle · '+p.price+' ◆';$('carActionBtn').disabled=owned&&career.car===previewCarId;
- $('upgradeGrid').innerHTML=Object.entries(UPGRADES).map(([id,u])=>{const level=career.upgrades[id]||0,cost=u.base*(level+1);return `<div class="upgradeCard"><strong>${u.name} · Lv ${level}/${u.max}</strong><span>${u.desc}</span><div class="levelBar"><i style="width:${level/u.max*100}%"></i></div><button class="uiBtn small" data-upgrade="${id}" ${level>=u.max?'disabled':''}>${level>=u.max?'MAX':'Upgrade · '+cost+' ◆'}</button></div>`}).join('');
- $('paintGrid').innerHTML=Object.entries(PAINTS).map(([id,p])=>{const owned=career.paints.includes(id);return `<button class="paintCard ${career.paint===id?'selected':''}" data-paint="${id}"><span style="width:100%;height:13px;border-radius:8px;background:#${p.hex.toString(16).padStart(6,'0')}"></span><strong>${p.name}</strong><span>${owned?(career.paint===id?'Applied':'Owned'):'◆ '+p.price}</span></button>`}).join('');
+ $('coinGarage').textContent=career.coins;
+ const p=CAR_MODELS[previewCarId]||CAR_MODELS.trail,owned=career.ownedCars.includes(previewCarId);
+ $('previewCarName').textContent=p.name;$('previewCarDesc').textContent=p.desc;
+ $('previewStats').innerHTML='<span>TOP SPEED '+(31+p.speed+career.upgrades.engine*1.35+career.upgrades.turbo*.55).toFixed(1)+'</span><span>GRIP '+(p.grip+career.upgrades.tires*.075+career.upgrades.handling*.055).toFixed(2)+'</span><span>'+(owned?(career.car===previewCarId?'SELECTED':'OWNED'):'LOCKED · '+p.price+' ◆')+'</span>';
+ $('carGrid').innerHTML=Object.entries(CAR_MODELS).map(([id,c])=>'<button class="carCard '+(id===previewCarId?'selected':'')+'" data-car="'+id+'"><strong>'+c.name+'</strong><span class="carMeta">'+(c.className||'All-terrain 4×4')+'</span><span>'+c.desc+'</span><i class="pill">'+(career.ownedCars.includes(id)?(career.car===id?'Selected':'Owned'):'BUY · '+c.price+' ◆')+'</i></button>').join('');
+ $('carActionBtn').textContent=owned?(career.car===previewCarId?'SELECTED VEHICLE':'SELECT VEHICLE'):'BUY VEHICLE · '+p.price+' ◆';$('carActionBtn').disabled=owned&&career.car===previewCarId;
+ $('vehicleDetails').innerHTML='<strong>'+p.name+' · '+(p.className||'All-terrain 4×4')+'</strong><span>'+p.desc+'</span><span>Base top speed: '+(31+p.speed).toFixed(1)+' km/h · Base grip: '+p.grip.toFixed(2)+'</span><span>'+(p.price===0?'Available from the start':'Unlock for '+p.price+' credits')+'</span><span>Status: '+(owned?'Owned':'Locked')+' · Engine: '+(p.engineSound||'copper')+'</span>';
+ $('upgradeGrid').innerHTML=Object.entries(UPGRADES).map(([id,u])=>{const level=career.upgrades[id]||0,cost=u.base*(level+1),delta={engine:'+1.35 top speed',turbo:'+1.25 acceleration',tires:'+0.075 grip',suspension:'+0.035 grip / stability',wheels:'+0.018 grip',traction:'+0.16 top speed / +0.3 acceleration',brakes:'+2.1 braking force',handling:'+0.055 steering grip',clearance:'+0.035 ride height'}[id];return '<div class="upgradeCard"><strong>'+u.name+' · Lv '+level+'/'+u.max+'</strong><span>'+u.desc+'</span><div class="levelBar"><i style="width:'+(level/u.max*100)+'%"></i></div><span class="delta">NEXT: '+(level>=u.max?'MAX LEVEL':delta)+'</span><button class="uiBtn small" data-upgrade="'+id+'" '+(level>=u.max?'disabled':'')+'>'+(level>=u.max?'MAX':'Upgrade · '+cost+' ◆')+'</button></div>'}).join('');
+ $('paintGrid').innerHTML=Object.entries(PAINTS).map(([id,v])=>'<button class="paintCard '+(career.paint===id?'selected':'')+'" data-paint="'+id+'"><span style="width:100%;height:15px;border-radius:8px;background:#'+v.hex.toString(16).padStart(6,'0')+'"></span><strong>'+v.name+'</strong><span>'+(career.paints.includes(id)?(career.paint===id?'Applied':'Owned'):'◆ '+v.price)+'</span></button>').join('');
+ const finishes={metallic:'Metallic',gloss:'Gloss',matte:'Matte'};
+ $('finishGrid').innerHTML=Object.entries(finishes).map(([id,label])=>'<button class="finishCard '+((career.finish||'metallic')===id?'selected':'')+'" data-finish="'+id+'">'+label+'<span>'+(id==='metallic'?'Reflective metal flake':id==='gloss'?'Clear-coat shine':'Low-reflection satin')+'</span></button>').join('');
+ const wheels={alloy:['Alloy Touring','Bright multi-spoke'],beadlock:['Beadlock','Off-road locking ring'],stealth:['Stealth Black','Dark utility rim'],rally:['Rally Bronze','Lightweight rally pattern']};
+ $('wheelGrid').innerHTML=Object.entries(wheels).map(([id,v])=>'<button class="wheelCard '+((career.wheelStyle||'alloy')===id?'selected':'')+'" data-wheel="'+id+'">'+v[0]+'<span>'+v[1]+'</span></button>').join('');
+ const gear={none:['No equipment','Factory appearance'],expedition:['Expedition rack','Roof rack and rear spare'],rally:['Rally lighting','Roof lamps and front protection'],recovery:['Recovery package','Winch housing and side protection'],overland:['Overland kit','Rack, lights and side steps']};
+ $('accessoryGrid').innerHTML=Object.entries(gear).map(([id,v])=>'<button class="accessoryCard '+((career.accessory||'none')===id?'selected':'')+'" data-accessory="'+id+'">'+v[0]+'<span>'+v[1]+'</span></button>').join('');
 }
-function setGarageTab(tab){document.querySelectorAll('[data-garage-tab]').forEach(b=>b.classList.toggle('active',b.dataset.garageTab===tab));['vehicles','upgrades','paint'].forEach(k=>{const el=$(k==='vehicles'?'garageVehiclesPanel':k==='upgrades'?'garageUpgradesPanel':'garagePaintPanel');if(el)el.hidden=k!==tab;});$('garageScroll').scrollTop=0;}
+function setGarageTab(tab){const panels={vehicles:'garageVehiclesPanel',upgrades:'garageUpgradesPanel',paint:'garagePaintPanel',wheels:'garageWheelsPanel',accessories:'garageAccessoriesPanel'};document.querySelectorAll('[data-garage-tab]').forEach(b=>b.classList.toggle('active',b.dataset.garageTab===tab));Object.entries(panels).forEach(([k,id])=>{const el=$(id);if(el)el.hidden=k!==tab;});$('garageScroll').scrollTop=0;}
 document.querySelectorAll('[data-garage-tab]').forEach(b=>b.onclick=()=>setGarageTab(b.dataset.garageTab));
-function chooseCar(id){previewCarId=id;applyCarVisuals(garagePreview,id);if(career.ownedCars.includes(id)){career.car=id;applyCurrentCar();saveCareer()}updateGarageUI()}
+$('garageOrbitBtn').onclick=()=>{garageRotationEnabled=!garageRotationEnabled;$('garageOrbitBtn').textContent=garageRotationEnabled?'PAUSE ROTATION':'RESUME ROTATION'};
+$('finishGrid').addEventListener('click',e=>{const b=e.target.closest('[data-finish]');if(!b)return;career.finish=b.dataset.finish;applyCurrentCar();saveCareer();updateGarageUI()});
+$('wheelGrid').addEventListener('click',e=>{const b=e.target.closest('[data-wheel]');if(!b)return;career.wheelStyle=b.dataset.wheel;applyCurrentCar();saveCareer();updateGarageUI()});
+$('accessoryGrid').addEventListener('click',e=>{const b=e.target.closest('[data-accessory]');if(!b)return;career.accessory=b.dataset.accessory;applyCurrentCar();saveCareer();updateGarageUI()});
+function chooseCar(id){previewCarId=id;applyCarVisuals(garagePreview,id);refreshGarageCustomization(garagePreview,id);if(career.ownedCars.includes(id)){career.car=id;applyCurrentCar();saveCareer()}updateGarageUI()}
 function carAction(){const c=CAR_MODELS[previewCarId];if(career.ownedCars.includes(previewCarId)){career.car=previewCarId;applyCurrentCar();saveCareer();updateGarageUI();return}if(career.coins>=c.price){career.coins-=c.price;career.ownedCars.push(previewCarId);career.car=previewCarId;applyCurrentCar();saveCareer();updateGarageUI()}}
 function buyUpgrade(id){const u=UPGRADES[id],lv=career.upgrades[id]||0,cost=u.base*(lv+1);if(lv>=u.max||career.coins<cost)return;career.coins-=cost;career.upgrades[id]=lv+1;applyCurrentCar();saveCareer();updateGarageUI()}
 function choosePaint(id){const p=PAINTS[id];if(!career.paints.includes(id)){if(career.coins<p.price)return;career.coins-=p.price;career.paints.push(id)}career.paint=id;applyCurrentCar();saveCareer();updateGarageUI()}
@@ -1594,7 +1607,7 @@ $('shk').checked=shakeOn;$('shk').onchange=()=>{shakeOn=$('shk').checked;safeSet
 let last=performance.now();
 ren.setAnimationLoop(now=>{
   const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
-  if(garageMode){ren.info.reset();garageRotation+=dt*.32;ren.shadowMap.needsUpdate=true;draw();if(diag)perfEl.textContent='GARAGE: showroom preview\nRace scene paused';return;}
+  if(garageMode){ren.info.reset();if(garageRotationEnabled)garageRotation+=dt*.32;ren.shadowMap.needsUpdate=true;draw();if(diag)perfEl.textContent='GARAGE: showroom preview\nRace scene paused';return;}
   if((state==='menu'||state==='done')&&menuFrameRendered){
     if(diag&&perfEl.textContent.indexOf('MENU:')!==0)perfEl.textContent='MENU: static scene (3D rendering paused)\nPress Play to resume';
     return;
