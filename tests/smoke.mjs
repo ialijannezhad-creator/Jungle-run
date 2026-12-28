@@ -79,17 +79,18 @@ try{
  if(!crashPlaying)throw new Error('Recorded crash audio did not start: '+JSON.stringify(crashState));
  const weather=await page.evaluate(()=>window.__jrWeatherDebug());
  if(weather.kind!=='rain'||weather.strength<.7||!weather.streaksVisible||weather.cloudCover<.6||weather.cloudDeckOpacity<.2||weather.sunIntensity>=weather.baseSunIntensity||weather.environmentGodRaysVisible||weather.grip.grip>=1||weather.grip.br>=1)throw new Error('Rain overcast, cloud deck, sun dimming, god-ray suppression or reduced grip/braking did not activate: '+JSON.stringify(weather));
- await page.locator('#weatherSelect').selectOption('clear');await page.waitForFunction(()=>window.__jrWeatherDebug&&window.__jrWeatherDebug().kind==='clear'&&window.__jrWeatherDebug().strength<.02,null,{timeout:10000});
+ await page.evaluate(()=>{const e=document.querySelector('#weatherSelect');e.value='clear';e.dispatchEvent(new Event('change',{bubbles:true}))});await page.waitForFunction(()=>window.__jrWeatherDebug&&window.__jrWeatherDebug().kind==='clear'&&window.__jrWeatherDebug().strength<.02,null,{timeout:10000});
  const dayLighting=await page.evaluate(()=>window.__jrLightingDebug());if(dayLighting.timeOfDay!=='sunset'||!dayLighting.environmentGodRaysVisible)throw new Error('Clear sunset god rays should remain visible: '+JSON.stringify(dayLighting));
  const reflection=await page.evaluate(()=>window.__jrReflectionDebug());if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
- await page.locator('#weatherSelect').selectOption('dust');await page.waitForTimeout(1400);const dustWeather=await page.evaluate(()=>window.__jrWeatherDebug());if(dustWeather.kind!=='dust'||!dustWeather.dustVisible||dustWeather.dustAlpha<.35||dustWeather.windSpeed<8||dustWeather.environmentGodRaysVisible||dustWeather.sunIntensity>=dustWeather.baseSunIntensity)throw new Error('Dust storm particles, strong wind, overcast or sun dimming did not activate: '+JSON.stringify(dustWeather));
- await page.locator('#weatherSelect').selectOption('rain');await page.waitForTimeout(900);
+ await page.evaluate(()=>{const e=document.querySelector('#weatherSelect');e.value='dust';e.dispatchEvent(new Event('change',{bubbles:true}))});await page.waitForTimeout(1400);const dustWeather=await page.evaluate(()=>window.__jrWeatherDebug());if(dustWeather.kind!=='dust'||!dustWeather.dustVisible||dustWeather.dustAlpha<.35||dustWeather.windSpeed<8||dustWeather.environmentGodRaysVisible||dustWeather.sunIntensity>=dustWeather.baseSunIntensity)throw new Error('Dust storm particles, strong wind, overcast or sun dimming did not activate: '+JSON.stringify(dustWeather));
+ await page.evaluate(()=>{const e=document.querySelector('#weatherSelect');e.value='rain';e.dispatchEvent(new Event('change',{bubbles:true}))});await page.waitForTimeout(900);
  await page.evaluate(()=>localStorage.setItem('jr-day','night'));await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
  
  await page.evaluate(()=>localStorage.setItem('jr-world-mode','free'));
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__jrWorldDebug&&window.__jrWorldDebug().worldMode,null,{timeout:30000});
  const preWorld=await page.evaluate(()=>window.__jrWorldDebug());
+ if(await page.locator('#trackGrid [data-track]').count()!==7)throw new Error('Seven distinct championship tracks are not present in the track selector');
  if(preWorld.worldLength!==5000||preWorld.worldWidth!==440||preWorld.roads<10||preWorld.secretRoutes<5||preWorld.poiCount<5)throw new Error('Free Roam world layout is incomplete: '+JSON.stringify(preWorld));
  const secretTracks=await page.evaluate(()=>window.__jrTrackSecretDebug());
  if(Object.keys(secretTracks).length!==7||Object.values(secretTracks).some(routes=>routes.length<2))throw new Error('Existing championship tracks are missing hidden routes: '+JSON.stringify(secretTracks));
