@@ -1613,7 +1613,7 @@ const audioKeys=['master','music','engine','effects','environment'];audioKeys.fo
 const JR_AUDIO_FILES={
  engine_stone:'assets/audio/engine_stone.ogg',engine_copper:'assets/audio/engine_copper.ogg',engine_iron:'assets/audio/engine_iron.ogg',engine_gold:'assets/audio/engine_gold.ogg',engine_diamond:'assets/audio/engine_diamond.ogg',engine_creative:'assets/audio/engine_creative.ogg',
  forest:'assets/audio/forest.ogg',birds:'assets/audio/birds.ogg',cicadas:'assets/audio/cicadas.ogg',crickets:'assets/audio/crickets.mp3',water:'assets/audio/water.ogg',waves:'assets/audio/waves.ogg',wind:'assets/audio/wind.ogg',rain:'assets/audio/rain.ogg',
- skid:'assets/audio/skid.ogg',landing:'assets/audio/landing.ogg',
+ skid:'assets/audio/skid.ogg',skid_hit:'assets/audio/skid.ogg',water_splash:'assets/audio/water.ogg',landing:'assets/audio/landing.ogg',
  music_menu:'assets/audio/music_menu.ogg',music_garage:'assets/audio/music_garage.ogg',music_race:'assets/audio/music_race.ogg',music_results:'assets/audio/music_results.ogg'
 };
 const JR_AUDIO=(()=>{
@@ -1656,11 +1656,13 @@ const JR_AUDIO=(()=>{
   engineKeys.forEach(k=>loopVol(k,inRace&&k===engine?.24+speedRatio*.4+throttle*.26:0,dt,(.78+speedRatio*.72)*(carSpec.engineTone||1),'engine'));
   const waterNow=RIVERS.some(r=>Math.abs(s.z-r)<9&&s.y<level(r));
   const braking=inRace&&key.brake&&s.v>8,steering=inRace&&Math.abs(s.steer)>.5&&s.v>10;
-  const tyreRate=track==='alpine'?.82:track==='canyon'?1.18:track==='dunes'?1.06:track==='delta'?.9:.98;
-  const tyreVolume=inRace&&s.v>5?Math.min(.62,.10+speedRatio*.25+(braking?.25:0)+(steering?.13:0)):0;
+  const bridge=onBridge(s.z),offRoad=Math.abs(s.x-cx(s.z))>HALF-1;
+  const surface=bridge?'wood':waterNow?'mud':offRoad?(track==='dunes'?'sand':track==='alpine'?'snow':'gravel'):(track==='jungle'||track==='delta'?'mud':track==='canyon'?'rock':track==='alpine'?'snow':'sand');
+  const surfaceProfile={mud:{rate:.82,gain:.92},gravel:{rate:1.18,gain:1.08},snow:{rate:.76,gain:.72},sand:{rate:1.02,gain:.86},rock:{rate:1.28,gain:1.12},wood:{rate:.94,gain:.78}}[surface];
+  const tyreRate=surfaceProfile.rate,tyreVolume=inRace&&s.v>5?Math.min(.62,(.10+speedRatio*.25+(braking?.25:0)+(steering?.13:0))*surfaceProfile.gain):0;
   loopVol('skid',tyreVolume,dt,tyreRate,'effects');
-  if(inRace&&waterNow&&!wasWater)oneShot('water',.82,.9,'environment');
-  if(braking&&!wasBrake)oneShot('skid',.45,tyreRate,'effects');
+  if(inRace&&waterNow&&!wasWater)oneShot('water_splash',.82,.9,'effects');
+  if(braking&&!wasBrake)oneShot('skid_hit',.45,tyreRate,'effects');
   const airborne=s.y>ground(s.x,s.z)+.22;
   if(inRace&&wasAir&&!airborne)oneShot('landing',.55,1,'effects');
   wasWater=waterNow;wasBrake=!!braking;wasAir=airborne;
