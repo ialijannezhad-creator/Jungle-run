@@ -27,6 +27,9 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 #app{position:relative;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;position:absolute;inset:0}
 .hud{position:absolute;top:10px;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+.weatherHud{position:absolute;top:84px;left:max(16px,env(safe-area-inset-left,0px));z-index:4;display:flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(12,28,20,.72);color:#f3f1e4;font:800 12px/1.1 var(--face);letter-spacing:.08em;text-shadow:0 1px 3px #000;pointer-events:none;backdrop-filter:blur(5px)}
+.weatherHud span:first-child{font-size:16px;line-height:1}
+.garage-open .weatherHud{opacity:0;visibility:hidden}
 .box{background:var(--panel);padding:4px 12px;border-radius:4px;font-size:30px;font-weight:700;line-height:1.1}
 .box small{display:block;font-size:13px;font-weight:500;opacity:.75}
 #bar{position:absolute;top:74px;left:20%;right:20%;height:5px;background:var(--panel)}
@@ -155,6 +158,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="app">
 <div id="perfdiag"></div>
 <div class="hud"><div class="box"><small>Time</small><span id="time">0:00.0</span></div><div class="box"><small>km/h</small><span id="spd">0</span></div><div class="box"><small>Position</small><span id="rank">1/4</span></div><div class="box"><small>Best</small><span id="best">–</span></div></div>
+<div class="weatherHud" id="weatherHud"><span id="weatherIcon">☀</span><strong id="weatherName">CLEAR</strong></div>
 <div id="bar"><div id="fill"></div></div>
 <div id="count"></div><div id="impactMsg" aria-live="polite"></div>
 <div class="pad" id="l"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
@@ -204,6 +208,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <section class="menuScreen" id="settingsScreen" hidden>
  <div class="backRow"><h2>Settings</h2><button class="uiBtn small" data-home>← Back</button></div>
  <div class="settingRow"><label for="daySelect">Time of day</label><select id="daySelect"><option value="dawn">Early morning</option><option value="noon">Midday</option><option value="sunset">Sunset</option><option value="night">Night</option></select></div>
+ <div class="settingRow"><label for="weatherSelect">Weather system</label><select id="weatherSelect"><option value="dynamic">Dynamic · Auto changes</option><option value="clear">Clear skies</option><option value="rain">Heavy rain</option><option value="fog">Dense fog</option><option value="snow">Snowfall</option><option value="dust">Dust storm</option></select></div>
  <div class="settingRow"><label for="difficultySelect">Rival difficulty</label><select id="difficultySelect"><option value="easy">Rookie</option><option value="normal">Pro</option><option value="hard">Expert</option></select></div>
  <div class="settingRow"><label for="steerRange">Steering sensitivity</label><input id="steerRange" type="range" min="0.65" max="1.5" step="0.05"></div>
  <div class="settingRow"><label for="reverseGearToggle">Enable reverse gear · R / REV</label><input id="reverseGearToggle" type="checkbox"></div>
@@ -263,6 +268,9 @@ const dayDef=DAYPARTS[activeDay];
 let drivingSettings={reverseEnabled:true,crashMechanics:true};
 try{const savedDriving=JSON.parse(safeGet('jr-driving-settings','{}'));if(savedDriving&&typeof savedDriving==='object')drivingSettings={...drivingSettings,reverseEnabled:savedDriving.reverseEnabled!==false,crashMechanics:savedDriving.crashMechanics!==false}}catch(e){}
 const saveDrivingSettings=()=>safeSet('jr-driving-settings',JSON.stringify(drivingSettings));
+const WEATHER_MODES=['dynamic','clear','rain','fog','snow','dust'];
+let weatherMode=safeGet('jr-weather-mode','dynamic');if(!WEATHER_MODES.includes(weatherMode))weatherMode='dynamic';
+let weatherKind='clear',weatherTarget='clear',weatherStrength=0,weatherPhase='idle',weatherClock=0,weatherNextAt=32;
 const SAVE_KEY='jr-career-v1';
 const defaultCareer={coins:500,ownedCars:['trail'],car:'trail',paint:'amber',paints:['amber'],finish:'metallic',wheelStyle:'alloy',accessory:'none',upgrades:{engine:0,tires:0,suspension:0,turbo:0,wheels:0,traction:0,brakes:0,handling:0,clearance:0},difficulty:'normal',sensitivity:1,bestTimes:{}};
 let career=defaultCareer;
@@ -1246,6 +1254,85 @@ function updateClumps(dt){if(!activeClumps.length)return;for(let a=activeClumps.
 function clearFx(){drops.clear();mist.clear();spray.clear();for(const q of cl)q.life=0;activeClumps.length=0}
 
 const rand=(a,b)=>a+Math.random()*(b-a),times=r=>Math.floor(r+Math.random());
+
+/* Dynamic weather: lightweight screen-space streaks, climate-aware transitions and wet/snow handling. */
+const weatherBaseFog={near:scene.fog.near,far:scene.fog.far,color:scene.fog.color.clone(),background:scene.background.clone()};
+const weatherTint=new T.Color(),weatherBackground=new T.Color();
+const weatherCount=small?112:240,weatherPositions=new Float32Array(weatherCount*6),weatherGeometry=new T.BufferGeometry();
+const weatherPositionAttr=new T.BufferAttribute(weatherPositions,3);weatherPositionAttr.setUsage(T.DynamicDrawUsage);
+weatherGeometry.setAttribute('position',weatherPositionAttr);weatherGeometry.setDrawRange(0,weatherCount*2);
+const weatherMaterial=new T.LineBasicMaterial({color:0xb8dff8,transparent:true,opacity:0,depthWrite:false});
+const weatherStreaks=new T.LineSegments(weatherGeometry,weatherMaterial);weatherStreaks.frustumCulled=false;weatherStreaks.renderOrder=4;weatherStreaks.visible=false;scene.add(weatherStreaks);
+const weatherParticles=Array.from({length:weatherCount},()=>({ready:false,x:0,y:0,z:0}));
+const WEATHER_VISUALS={
+ clear:{icon:'☀',label:'CLEAR',near:weatherBaseFog.near,far:weatherBaseFog.far,color:0x9fb4a6,tint:0},
+ rain:{icon:'🌧',label:'RAIN',near:22,far:150,color:0x829ba6,tint:.24},
+ fog:{icon:'≋',label:'FOG',near:13,far:92,color:0xa8b5b3,tint:.72},
+ snow:{icon:'❄',label:'SNOW',near:22,far:142,color:0xa9bac9,tint:.54},
+ dust:{icon:'🌪',label:'DUST',near:17,far:116,color:0xc2a078,tint:.5}
+};
+function weatherPower(kind){return kind==='rain'?1:kind==='fog'?.92:kind==='snow'?.78:kind==='dust'?.72:0}
+function chooseDynamicWeather(){
+ const climates={jungle:['clear','rain','rain','fog','clear'],delta:['clear','rain','rain','fog','clear'],alpine:['clear','snow','snow','fog','clear'],canyon:['clear','dust','dust','fog','clear'],dunes:['clear','dust','dust','fog','clear']};
+ const pool=climates[activeTrack.id]||climates.jungle;let next=pool[Math.floor(Math.random()*pool.length)];
+ if(next===weatherKind&&pool.length>1)next=pool[(pool.indexOf(next)+1+Math.floor(Math.random()*(pool.length-1)))%pool.length];
+ return next;
+}
+function syncWeatherHud(){
+ const def=WEATHER_VISUALS[weatherKind]||WEATHER_VISUALS.clear,icon=$('weatherIcon'),label=$('weatherName');
+ if(icon)icon.textContent=def.icon;if(label)label.textContent=(weatherMode==='dynamic'?'AUTO · ':'')+def.label;
+}
+function requestWeather(next){
+ if(!WEATHER_VISUALS[next])next='clear';weatherTarget=next;
+ if(next===weatherKind){weatherPhase=weatherStrength>0?'steady':'idle';return}
+ weatherPhase=weatherStrength>.025?'out':(weatherPower(next)>0?'in':'idle');
+ if(weatherPhase==='idle'){weatherKind=next;weatherStrength=0}
+ syncWeatherHud();
+}
+function resetWeatherForRace(){
+ weatherClock=0;weatherNextAt=30+Math.random()*12;const next=weatherMode==='dynamic'?chooseDynamicWeather():weatherMode;
+ weatherKind='clear';weatherTarget=next;weatherStrength=0;weatherPhase=weatherPower(next)>0?'in':'idle';
+ if(weatherPhase==='idle')weatherKind=next;weatherParticles.forEach(p=>p.ready=false);weatherStreaks.visible=false;syncWeatherHud();
+}
+function updateWeather(dt){
+ if(weatherMode==='dynamic'&&state==='race'){weatherClock+=dt;if(weatherClock>=weatherNextAt){requestWeather(chooseDynamicWeather());weatherClock=0;weatherNextAt=29+Math.random()*16}}
+ if(weatherPhase==='out'){
+  weatherStrength=Math.max(0,weatherStrength-dt*.52);
+  if(weatherStrength<=.001){weatherKind=weatherTarget;weatherPhase=weatherPower(weatherKind)>0?'in':'idle';syncWeatherHud()}
+ }else if(weatherPhase==='in'){
+  weatherStrength=Math.min(weatherPower(weatherKind),weatherStrength+dt*.48);
+  if(weatherStrength>=weatherPower(weatherKind)-.001)weatherPhase='steady';
+ }
+ const visual=WEATHER_VISUALS[weatherKind]||WEATHER_VISUALS.clear,tint=weatherStrength*visual.tint;
+ scene.fog.near=weatherBaseFog.near+(visual.near-weatherBaseFog.near)*weatherStrength;
+ scene.fog.far=weatherBaseFog.far+(visual.far-weatherBaseFog.far)*weatherStrength;
+ weatherTint.setHex(visual.color);scene.fog.color.copy(weatherBaseFog.color).lerp(weatherTint,tint);
+ weatherBackground.copy(weatherBaseFog.background).lerp(weatherTint,tint*.55);scene.background.copy(weatherBackground);
+ const active=(state==='race'||state==='count')&&weatherStrength>.015&&['rain','snow','dust'].includes(weatherKind);
+ weatherStreaks.visible=active;if(!active){weatherMaterial.opacity=0;return}
+ weatherMaterial.color.setHex(weatherKind==='rain'?0xb8d8ec:weatherKind==='snow'?0xf0f6ff:0xd9b78c);
+ weatherMaterial.opacity=weatherStrength*(weatherKind==='rain'?.52:weatherKind==='snow'?.78:.4);
+ const pos=weatherPositions,dtSafe=Math.min(.05,Math.max(0,dt)),rain=weatherKind==='rain',snow=weatherKind==='snow',dust=weatherKind==='dust';
+ const fall=rain?27:snow?3.2:1.05,drift=dust?4.8:snow?.8:.18;
+ for(let i=0;i<weatherCount;i++){
+  const p=weatherParticles[i];
+  if(!p.ready||p.y<ground(p.x,p.z)+.6||p.z<s.z-15||p.z>s.z+34||Math.abs(p.x-s.x)>19){
+   p.x=s.x+(Math.random()-.5)*28;p.y=s.y+4+Math.random()*13;p.z=s.z-8+Math.random()*40;p.ready=true;
+  }
+  p.y-=fall*dtSafe;p.x+=drift*dtSafe;if(rain)p.z-=Math.max(0,s.v)*.035*dtSafe;if(dust)p.z+=3.8*dtSafe;
+  const k=i*6,tailY=rain?.58:snow?.13:.035,tailX=rain?-.12:dust?-.34:-.045,tailZ=rain?.16:dust?.22:.04;
+  pos[k]=p.x;pos[k+1]=p.y;pos[k+2]=p.z;pos[k+3]=p.x+tailX;pos[k+4]=p.y-tailY;pos[k+5]=p.z-tailZ;
+ }
+ weatherPositionAttr.needsUpdate=true;
+}
+function weatherGrip(){
+ const w=weatherStrength;
+ if(weatherKind==='rain')return{grip:1-.23*w,accel:1-.035*w,top:1-.018*w,br:1-.24*w,slide:1-.22*w};
+ if(weatherKind==='snow')return{grip:1-.34*w,accel:1-.1*w,top:1-.055*w,br:1-.2*w,slide:1-.3*w};
+ if(weatherKind==='dust')return{grip:1-.095*w,accel:1-.02*w,top:1-.025*w,br:1-.06*w,slide:1-.12*w};
+ return{grip:1,accel:1,top:1,br:1,slide:1};
+}
+
 function throwMud(dt,fx,fz,mud,off){
   const spin=(key.gas||key.reverse)&&state==='race'&&Math.abs(s.v)<10?10:0,v=Math.max(Math.abs(s.v),spin);if(v<2)return;
   const power=Math.min(1,v/22);
@@ -1542,7 +1629,7 @@ $('carActionBtn').onclick=carAction;$('upgradeGrid').addEventListener('click',e=
 $('paintGrid').addEventListener('click',e=>{const b=e.target.closest('[data-paint]');if(b)choosePaint(b.dataset.paint)});
 $('trackGrid').addEventListener('click',e=>{const b=e.target.closest('[data-track]');if(!b)return;document.querySelectorAll('[data-track]').forEach(x=>x.classList.toggle('selected',x===b));safeSet('jr-track',b.dataset.track);});
 $('confirmTrackBtn').onclick=()=>location.reload();
-$('daySelect').value=activeDay;$('difficultySelect').value=career.difficulty;$('steerRange').value=career.sensitivity;
+$('daySelect').value=activeDay;$('weatherSelect').value=weatherMode;$('difficultySelect').value=career.difficulty;$('steerRange').value=career.sensitivity;
 $('reverseGearToggle').checked=drivingSettings.reverseEnabled;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;
 $('crashMechanicsToggle').checked=drivingSettings.crashMechanics;
 $('reverseGearToggle').onchange=()=>{
@@ -1559,6 +1646,7 @@ $('crashMechanicsToggle').onchange=()=>{
  }
 };
 $('daySelect').onchange=()=>{safeSet('jr-day',$('daySelect').value);location.reload()};
+$('weatherSelect').onchange=()=>{weatherMode=$('weatherSelect').value;if(!WEATHER_MODES.includes(weatherMode))weatherMode='dynamic';safeSet('jr-weather-mode',weatherMode);if(state==='race'||state==='count')resetWeatherForRace()};
 $('difficultySelect').onchange=()=>{career.difficulty=$('difficultySelect').value;saveCareer()};
 $('steerRange').oninput=()=>{career.sensitivity=+ $('steerRange').value;saveCareer()};
 let challengeChoice=null;document.getElementById('challengeScreen').addEventListener('click',e=>{const b=e.target.closest('[data-challenge]');if(!b)return;challengeChoice=b.dataset.challenge;window.__jrChallengeChoice=challengeChoice;document.querySelectorAll('[data-challenge]').forEach(x=>x.classList.toggle('selected',x===b));$('challengeChoice').textContent=({podium:'Podium Finish · +120 credits',speed:'Speed Demon · +100 credits',clean:'Clean Run · +140 credits'})[challengeChoice]});
@@ -1572,7 +1660,7 @@ if(best)$('best').textContent=fmt(best);
 let s,state='menu',count=0,time=0,menuFrameRendered=false;
 function reset(){clearTimeout(window.__jrImpactTimer);clearFx();playerHitUntil=0;raceWallClock=0;crashCine=null;debrisParts.length=0;debrisMesh.count=0;$('impactMsg').classList.remove('show');dirtU.uDirt.value=.1;s={x:cx(0),z:0,y:hy(0),vy:0,v:0,yaw:Math.atan((cx(1)-cx(-1))/2),steer:0};time=0;offRoadTime=0;maxSpeedReached=0;resetRivals();car.position.set(s.x,s.y,s.z);car.rotation.set(0,s.yaw,0);cam.position.set(s.x,s.y+5,-10)}
 reset();
-function startRace(challenge=null){activeChallenge=challenge;reset();state='count';count=3;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;menuFrameRendered=false;garageMode=false;perfFrames=0;perfAt=performance.now();$('menu').hidden=true;$('go').blur();}
+function startRace(challenge=null){activeChallenge=challenge;reset();state='count';resetWeatherForRace();count=3;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;menuFrameRendered=false;garageMode=false;perfFrames=0;perfAt=performance.now();$('menu').hidden=true;$('go').blur();}
 window.__jrStartRace=challenge=>startRace(challenge||null);
 $('go').onclick=()=>startRace();$('playBtn').onclick=()=>startRace();$('raceAgainBtn').onclick=()=>startRace(activeChallenge);$('challengeStartBtn').onclick=()=>{if(!challengeChoice){$('challengeChoice').textContent='Choose a challenge contract first.';return}startRace(challengeChoice)};
 $('garageBtn').onclick=()=>showScreen('garage');$('resultGarageBtn').onclick=()=>showScreen('garage');$('tracksBtn').onclick=()=>showScreen('track');$('settingsBtn').onclick=()=>showScreen('settings');$('challengesBtn').onclick=()=>showScreen('challenge');
@@ -1596,10 +1684,12 @@ function step(dt,realDt=dt){
     if(count<=0){time=Math.max(0,-count);state='race'}
   }else if(state==='race'){time+=realDt}
   if(state==='race'&&time>.8)$('count').textContent='';
+  updateWeather(dt);
   const racing=state==='race',d=s.x-cx(s.z),off=Math.abs(d)>HALF;
   const mud=false,air=s.y>ground(s.x,s.z)+.15;
   const wade=RIVERS.some(r=>Math.abs(s.z-r)<9&&s.y<level(r));
-  const sf=surfaceAt(s.x,s.z),st=stats(),max=mud?12+career.upgrades.tires*.45:wade?14+career.upgrades.tires*.6:off?15+career.upgrades.tires*.8:st.top*sf.top;
+  const sf=surfaceAt(s.x,s.z),st=stats(),wx=weatherGrip();sf.g*=wx.grip;sf.a*=wx.accel;sf.top*=wx.top;sf.br*=wx.br;sf.slide*=wx.slide;
+  const max=mud?12+career.upgrades.tires*.45:wade?14+career.upgrades.tires*.6:off?15+career.upgrades.tires*.8:st.top*sf.top;
   if(!air){
     const reverseMax=8+career.upgrades.tires*.35+career.upgrades.traction*.25;
     if(key.brake){
@@ -1656,7 +1746,7 @@ function step(dt,realDt=dt){
   red.color.set(key.brake?0xff3020:0x8a1410);
 
   if(!air)throwMud(dt,fx,fz,mud,off);
-  drops.update(dt);mist.update(dt);spray.update(dt);updateClumps(dt);
+  drops.update(dt);mist.update(dt);spray.update(dt);updateClumps(dt);updateWeatherParticles(dt);
   const k=Math.min(1,dt*6),back=cam.aspect<1?9.5:8;
   const bx=s.x-fx*back,bz=s.z-fz*back;
   cam.position.x+=(bx-cam.position.x)*k;cam.position.z+=(bz-cam.position.z)*Math.min(1,dt*12);
@@ -1802,7 +1892,7 @@ const JR_AUDIO=(()=>{
   const inRace=racing,track=activeTrack.id;
   const beds={jungle:[['forest',.52],['birds',.28],['cicadas',.23],['water',.18]],canyon:[['wind',.62],['crickets',.1]],alpine:[['wind',.5],['rain',.18]],dunes:[['wind',.68],['crickets',.04]],delta:[['waves',.38],['water',.2],['birds',.2],['cicadas',.2],['crickets',.16]]};
   const active=beds[track]||beds.jungle,ambienceKeys=['forest','birds','cicadas','crickets','water','waves','wind','rain'];
-  ambienceKeys.forEach(k=>{const entry=active.find(x=>x[0]===k);loopVol(k,inRace&&entry?entry[1]:0,dt,1,'environment')});
+  ambienceKeys.forEach(k=>{const entry=active.find(x=>x[0]===k);let volume=entry?entry[1]:0;if(k==='rain'&&weatherKind==='rain')volume=Math.max(volume,.72*weatherStrength);if(k==='wind'&&(weatherKind==='snow'||weatherKind==='dust'))volume=Math.max(volume,.5*weatherStrength);loopVol(k,inRace?volume:0,dt,1,'environment')});
   const carSpec=CAR_MODELS[career.car]||CAR_MODELS.trail;
   const speedRatio=Math.max(0,Math.min(1,Math.abs(s.v)/35)),throttle=inRace&&(key.gas||(drivingSettings.reverseEnabled&&key.reverse))?1:0,rpm=Math.min(1,speedRatio*.78+throttle*.42),tone=carSpec.engineTone||1;
   const idleWeight=1-smooth(.08,.34,rpm),midWeight=smooth(.14,.46,rpm)*(1-smooth(.56,.82,rpm)),highWeight=smooth(.58,.9,rpm);
@@ -1837,6 +1927,7 @@ const JR_AUDIO=(()=>{
 
 window.__jrAudioDebug=()=>JR_AUDIO.debugNow();
 window.__jrLightingDebug=()=>({timeOfDay:activeDay,environmentGodRaysVisible:rays.visible,headlightIntensity:lamp.intensity});
+window.__jrWeatherDebug=()=>({mode:weatherMode,kind:weatherKind,target:weatherTarget,strength:Math.round(weatherStrength*100)/100,phase:weatherPhase,streaksVisible:weatherStreaks.visible,particleCount:weatherCount,grip:weatherGrip()});
 window.__jrReflectionDebug=()=>({refreshIntervalMs:REFRESH_INTERVAL,resolution:REF_SIZE,lastCaptureAt:lastReflectionAt,waterVisible:water.visible});
 window.__jrDrivingDebug=()=>({reverseEnabled:drivingSettings.reverseEnabled,crashMechanics:drivingSettings.crashMechanics,reverseSpeed:s&&s.v<0});
 if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrTestCrashMechanic=()=>{const r=rivalCars[0];hitRival(r,1);return{enabled:drivingSettings.crashMechanics,crashed:r.crashed,cinematic:!!crashCine,debris:debrisParts.length}};

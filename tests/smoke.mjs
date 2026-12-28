@@ -11,7 +11,7 @@ try{
  browser=await chromium.launch({headless:true,args:['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--disable-dev-shm-usage']});
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1}),pageErrors=[],audioResponses=[];
  page.on('pageerror',e=>pageErrors.push(e.message));page.on('console',m=>{if(m.type()==='error')pageErrors.push('console: '+m.text())});page.on('response',r=>{if(r.url().includes('/assets/audio/'))audioResponses.push({url:r.url(),status:r.status()})});
- await page.addInitScript(()=>localStorage.setItem('jr-career-v1',JSON.stringify({coins:10000,ownedCars:['trail'],car:'trail',paint:'amber',paints:['amber'],upgrades:{engine:0,tires:0,suspension:0,turbo:0,wheels:0},difficulty:'normal',sensitivity:1,bestTimes:{}})));
+ await page.addInitScript(()=>{localStorage.setItem('jr-weather-mode','rain');localStorage.setItem('jr-career-v1',JSON.stringify({coins:10000,ownedCars:['trail'],car:'trail',paint:'amber',paints:['amber'],upgrades:{engine:0,tires:0,suspension:0,turbo:0,wheels:0},difficulty:'normal',sensitivity:1,bestTimes:{}}))});
  await page.goto('http://127.0.0.1:4173/jungle-run-4x4-five-biomes.html',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.THREE,null,{timeout:30000});await page.locator('#homeScreen').waitFor({state:'visible'});
  if(await page.locator('canvas').count()!==1)throw new Error('Three.js canvas was not created');
@@ -39,6 +39,7 @@ try{
  await page.locator('#garageScreen [data-home]').click();await page.locator('#settingsBtn').click();
  await page.locator('#audioMusic').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await page.locator('#audioImpacts').evaluate(el=>{el.value='62';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.locator('#weatherSelect').selectOption('fog');if(await page.evaluate(()=>localStorage.getItem('jr-weather-mode'))!=='fog')throw new Error('Weather mode setting was not saved');await page.locator('#weatherSelect').selectOption('rain');
  await page.locator('#reverseGearToggle').check();if(await page.locator('#reverseBtn').isVisible())throw new Error('Reverse button should stay hidden on settings screen');await page.locator('#crashMechanicsToggle').uncheck();await page.locator('#audioMute').check();
  const audioSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-audio-settings')));
  const drivingSettings=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-driving-settings')));
@@ -46,6 +47,7 @@ try{
  if(drivingSettings.reverseEnabled!==true||drivingSettings.crashMechanics!==false)throw new Error('Driving settings were not persisted');
  await page.locator('#audioMute').uncheck();await page.locator('#settingsScreen [data-home]').click();
  await page.locator('#playBtn').click();await page.waitForFunction(()=>window.__jrAudioDebug&&window.__jrAudioDebug().unlocked,null,{timeout:10000});
+ await page.waitForFunction(()=>window.__jrWeatherDebug&&window.__jrWeatherDebug().kind==='rain'&&window.__jrWeatherDebug().strength>.7,null,{timeout:8000});
  await page.waitForFunction(()=>window.__jrDebug&&window.__jrDebug().state==='race',null,{timeout:10000});
  await page.keyboard.down('r');await page.waitForTimeout(1300);await page.keyboard.up('r');
  const reverseDebug=await page.evaluate(()=>window.__jrDebug());
@@ -65,12 +67,14 @@ try{
  if(dayLighting.timeOfDay!=='sunset'||!dayLighting.environmentGodRaysVisible)throw new Error('Sunset god rays should remain visible: '+JSON.stringify(dayLighting));
  const reflection=await page.evaluate(()=>window.__jrReflectionDebug());
  if(reflection.refreshIntervalMs>34||reflection.resolution!==192)throw new Error('Mobile reflection refresh is too slow or lost its low-cost resolution: '+JSON.stringify(reflection));
+ const weather=await page.evaluate(()=>window.__jrWeatherDebug());
+ if(weather.kind!=='rain'||weather.strength<.7||!weather.streaksVisible||weather.grip.grip>=1||weather.grip.br>=1)throw new Error('Rain weather effects or reduced grip/braking did not activate: '+JSON.stringify(weather));
  await page.evaluate(()=>localStorage.setItem('jr-day','night'));await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
  const nightLighting=await page.evaluate(()=>window.__jrLightingDebug());
  if(nightLighting.environmentGodRaysVisible||nightLighting.headlightIntensity<=0)throw new Error('Night should hide environmental god rays but keep headlights: '+JSON.stringify(nightLighting));
- const expected=['music_menu.ogg','music_garage.ogg','music_race.ogg','engine-idle.wav','engine-mid.wav','engine-high.wav','crash-car-1.m4a','crash-car-2.m4a','crash-car-3.m4a'],requested=new Set(audioResponses.map(x=>x.url.split('/').pop()));
+ const expected=['music_menu.ogg','music_garage.ogg','music_race.ogg','rain.ogg','engine-idle.wav','engine-mid.wav','engine-high.wav','crash-car-1.m4a','crash-car-2.m4a','crash-car-3.m4a'],requested=new Set(audioResponses.map(x=>x.url.split('/').pop()));
  const missing=expected.filter(x=>!requested.has(x));if(missing.length)throw new Error('Expected local audio not requested: '+missing.join(', '));
- if(audioResponses.some(x=>x.status!==200))throw new Error('An audio file returned a non-200 response');
+ const failedAudio=audioResponses.filter(x=>x.status!==200);if(failedAudio.length)throw new Error('An audio file returned a non-200 response: '+JSON.stringify(failedAudio));
  if(pageErrors.length)throw new Error('Page runtime errors: '+pageErrors.join(' | '));
  console.log(JSON.stringify({status:'passed',cars:20,garageScroll:'passed',customization:'passed',audioSettings:'passed',drivingSettings:'passed',reverseGear:'passed',crashMechanicToggle:'passed',audioRequests:[...requested],raceTimer:raceTime,pageErrors},null,2));
 }catch(error){console.error(error);process.exitCode=1}finally{if(browser)await browser.close();await new Promise(done=>server.close(done))}
