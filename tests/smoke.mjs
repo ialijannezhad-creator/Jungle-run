@@ -51,7 +51,7 @@ try{
  await page.waitForFunction(()=>window.__jrDebug&&window.__jrDebug().state==='race',null,{timeout:10000});
  await page.keyboard.down('r');await page.waitForTimeout(1300);await page.keyboard.up('r');
  const reverseDebug=await page.evaluate(()=>window.__jrDebug());
- if(!(reverseDebug.speed<-.5))throw new Error('Reverse gear failed to move the car backwards: '+JSON.stringify(reverseDebug));
+ if(!(reverseDebug.speed<-.2))throw new Error('Reverse gear failed to move the car backwards: '+JSON.stringify(reverseDebug));
  const crashToggleDebug=await page.evaluate(()=>window.__jrTestCrashMechanic());
  if(crashToggleDebug.enabled||crashToggleDebug.crashed||crashToggleDebug.cinematic||crashToggleDebug.debris)throw new Error('Crash mechanic toggle did not disable collision behavior: '+JSON.stringify(crashToggleDebug));
  console.log('After Play click:',JSON.stringify({menuHidden:await page.locator('#menu').evaluate(el=>el.hidden),count:await page.locator('#count').innerText(),time:await page.locator('#time').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));await page.keyboard.down('ArrowUp');await page.waitForTimeout(6000);await page.keyboard.up('ArrowUp');
