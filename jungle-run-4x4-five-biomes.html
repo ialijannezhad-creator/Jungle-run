@@ -1129,20 +1129,23 @@ const water=new T.Mesh(new T.PlaneGeometry(130,20),new T.ShaderMaterial({uniform
 water.rotation.x=-Math.PI/2;scene.add(water);
 const level=r=>rawY(r)-.45;
 const look=new T.Vector3();
-let lastReflectionX=NaN,lastReflectionZ=NaN,lastReflectionYaw=NaN,lastReflectionAt=0;
-/* Update the shadow-camera anchor every frame so moving-car shadows never trail behind. */
+let lastReflectionX=NaN,lastReflectionZ=NaN,lastReflectionYaw=NaN,lastReflectionAt=0,lastShadowAt=-Infinity;
+/* Keep the shadow camera following the car, but refresh its texture at a mobile-friendly rate. */
 function scheduleShadowUpdate(now){
   const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);
   aimSun(s.x+fx*18,s.y,s.z+fz*18);
-  ren.shadowMap.needsUpdate=true;
+  if(now-lastShadowAt>=(small?90:50)){
+    ren.shadowMap.needsUpdate=true;
+    lastShadowAt=now;
+  }
 }
 function reflect(t,now){
   if(!RIVERS.length){water.visible=false;return}
   let r=RIVERS[0];for(const q of RIVERS)if(q>s.z-20){r=q;break}
   const L=level(r);water.position.set(cx(r),L,r);wu.uTime.value=t;
   water.visible=r-s.z<170&&r-s.z>-30;if(!water.visible)return;
-  /* Re-capture the planar reflection on every visible frame. This keeps the car,
-     waterline and ripples synchronized instead of showing a delayed reflection. */
+  /* Reuse the last reflection between captures to avoid an extra full-scene render every frame. */
+  if(now-lastReflectionAt<(small?125:70))return;
   cam.updateMatrixWorld();cam.getWorldDirection(look);
   mcam.position.set(cam.position.x,2*L-cam.position.y,cam.position.z);mcam.up.set(0,-1,0);
   mcam.lookAt(cam.position.x+look.x*10,2*L-(cam.position.y+look.y*10),cam.position.z+look.z*10);
@@ -1159,13 +1162,14 @@ function reflect(t,now){
   for(const o of aux)o.visible=false;
   /* Keep the high-detail main-camera shadow pass for after the mirror capture.
      The reflection reuses the previous shadow texture; the main frame refreshes it now. */
+  const refreshMainShadow=ren.shadowMap.needsUpdate;
   ren.shadowMap.needsUpdate=false;
   try{ren.setRenderTarget(rt);ren.render(scene,mcam)}
   finally{
     ren.setRenderTarget(null);
     for(const [o,v] of restoreLOD)o.visible=v;
     aux.forEach((o,i)=>o.visible=auxVisible[i]);
-    ren.shadowMap.needsUpdate=true;
+    ren.shadowMap.needsUpdate=refreshMainShadow;
     water.visible=true;dome.position.copy(cam.position);clip.constant=1e5;
   }
   lastReflectionX=cam.position.x;lastReflectionZ=cam.position.z;lastReflectionYaw=s.yaw;lastReflectionAt=now;
