@@ -17,7 +17,12 @@ try{
  if(await page.locator('canvas').count()!==1)throw new Error('Three.js canvas was not created');
  await page.locator('#garageBtn').click();await page.locator('#garageScreen').waitFor({state:'visible'});
  if(await page.locator('#carGrid .carCard').count()!==20)throw new Error('Garage should show exactly 20 cars');
- await page.locator('[data-car="cinder"]').click();if(await page.locator('#previewCarName').innerText()!=='Cinder Mini')throw new Error('3D preview selection did not update');
+ const cinder=page.locator('[data-car="cinder"]');
+ await cinder.scrollIntoViewIfNeeded();
+ const cinderBox=await cinder.boundingBox(),actionBox=await page.locator('#carActionBtn').boundingBox();
+ if(cinderBox&&actionBox&&cinderBox.x<actionBox.x+actionBox.width&&cinderBox.x+cinderBox.width>actionBox.x&&cinderBox.y<actionBox.y+actionBox.height&&cinderBox.y+cinderBox.height>actionBox.y)throw new Error('Garage action button overlaps the vehicle collection');
+ await cinder.click();
+ if(await page.locator('#previewCarName').innerText()!=='Cinder Mini')throw new Error('3D preview selection did not update');
  await page.locator('#carActionBtn').click();let career=await page.evaluate(()=>JSON.parse(localStorage.getItem('jr-career-v1')));
  if(!career.ownedCars.includes('cinder')||career.car!=='cinder')throw new Error('Vehicle purchase was not persisted');
  await page.locator('[data-garage-tab="upgrades"]').click();await page.locator('[data-upgrade="brakes"]').click();
