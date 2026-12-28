@@ -1699,6 +1699,7 @@ const JR_AUDIO=(()=>{
 })();
 
 const audioKeys=['master','music','engine','effects','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);app.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{once:true});
+window.__jrDebug=()=>({state,paused,garageMode,menuFrameRendered,count,time,speed:s&&s.v,playerZ:s&&s.z});
 let last=performance.now();
 ren.setAnimationLoop(now=>{
   const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
