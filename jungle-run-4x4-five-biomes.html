@@ -842,7 +842,7 @@ function gate(z){
 if(!FREE_WORLD){gate(6);gate(LEN)}
 /* Distinct course set pieces at fixed landmarks. These sit beside/across the road without narrowing it. */
 function courseLandmarks(){
- if(FREE_WORLD)return;
+ if(FREE_WORLD){scene.fog=new T.Fog(0x879a91,58,420);sun.color.multiply(new T.Color(0xe7f0e2));return;}
  const g=new T.Group(),id=TR.id,wood=mat(id==='alpine'?0x6b5440:0x80603c);
  const add=(geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.receiveShadow=true;g.add(o);return o};
  const rockGeo=new T.DodecahedronGeometry(1,0),rock=mat({jungle:0x4d5540,canyon:0x9a4a2c,alpine:0x8d9aa6,dunes:0xb98a55,delta:0x4a4436}[id]);
