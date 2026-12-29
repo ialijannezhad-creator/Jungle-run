@@ -15,6 +15,7 @@ try{
  await page.goto('http://127.0.0.1:4173/jungle-run-4x4-five-biomes.html',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.THREE,null,{timeout:30000});await page.locator('#homeScreen').waitFor({state:'visible'});
  if(await page.locator('#app > canvas').count()!==1)throw new Error('Main Three.js renderer canvas was not created: '+JSON.stringify({pageErrors,menu:await page.locator('#menu').innerText().catch(()=>''),startup:await page.locator('#msg').innerText().catch(()=>''),canvasCount:await page.locator('canvas').count()}));
+ const graphicsProfile=await page.evaluate(()=>window.__jrGraphicsDebug());if(!graphicsProfile||graphicsProfile.shadowMapSize<1024||graphicsProfile.terrainLod!=='full-resolution-active-chunks'||graphicsProfile.tireGeometry!=='raised-tread-contact-patch'||!graphicsProfile.physicalTireMaterial)throw new Error('Mobile visual-quality profile or physical tire geometry is missing: '+JSON.stringify(graphicsProfile));
  await page.locator('#garageBtn').click();await page.locator('#garageScreen').waitFor({state:'visible'});
  if(await page.locator('#carGrid .carCard').count()!==20)throw new Error('Garage should show exactly 20 cars');
  const cinder=page.locator('[data-car="cinder"]');
@@ -55,7 +56,7 @@ try{
  const crashToggleDebug=await page.evaluate(()=>window.__jrTestCrashMechanic());
  if(crashToggleDebug.enabled||crashToggleDebug.crashed||crashToggleDebug.cinematic||crashToggleDebug.debris)throw new Error('Crash mechanic toggle did not disable collision behavior: '+JSON.stringify(crashToggleDebug));
  console.log('After Play click:',JSON.stringify({menuHidden:await page.locator('#menu').evaluate(el=>el.hidden),count:await page.locator('#count').innerText(),time:await page.locator('#time').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));await page.keyboard.down('ArrowUp');await page.waitForTimeout(6000);await page.keyboard.up('ArrowUp');
- const tireMarks=await page.evaluate(()=>window.__jrTireMarkDebug());if(tireMarks.total<8||!tireMarks.visible||!tireMarks.transparent)throw new Error('Surface-aware tire tracks did not appear during driving: '+JSON.stringify(tireMarks));
+ const tireMarks=await page.evaluate(()=>window.__jrTireMarkDebug());if(tireMarks.total<8||!tireMarks.visible||!tireMarks.transparent||tireMarks.geometry!=='raised-tread-contact-patch'||!tireMarks.physicalMaterial||!tireMarks.glossy)throw new Error('Raised, glossy, surface-aware tire tracks did not appear during driving: '+JSON.stringify(tireMarks));
  await page.locator('#photoBtn').waitFor({state:'visible',timeout:5000});
  await page.locator('#photoBtn').click();await page.locator('#photoPanel').waitFor({state:'visible'});
  const photoOpen=await page.evaluate(()=>window.__jrPhotoDebug());
