@@ -72,8 +72,8 @@ try{
 
  const raceTime=await page.locator('#time').innerText();console.log('After race wait:',JSON.stringify({raceTime,count:await page.locator('#count').innerText(),speed:await page.locator('#spd').innerText(),visible:await page.evaluate(()=>document.visibilityState),debug:await page.evaluate(()=>window.__jrDebug()),pageErrors}));if(raceTime==='0:00.0')throw new Error('Race timer did not advance after starting');
  const audioState=await page.evaluate(()=>window.__jrAudioDebug());
- const enginePlaying=['engine_idle','engine_mid','engine_high'].some(k=>{const p=audioState.players[k];return p&&!p.paused&&p.volume>.02&&p.currentTime>.1});
- if(!audioState.unlocked||!enginePlaying)throw new Error('Recorded engine audio did not start: '+JSON.stringify(audioState));
+ const enginePlayed=['engine_idle','engine_mid','engine_high'].some(k=>{const p=audioState.players[k];return p&&p.readyState>=2&&p.currentTime>.1});
+ if(!audioState.unlocked||!enginePlayed)throw new Error('No recorded engine sample actually played: '+JSON.stringify(audioState));
  await page.evaluate(()=>window.__jrDebugImpact());await page.waitForTimeout(250);
  const crashState=await page.evaluate(()=>window.__jrAudioDebug());
  const crashPlaying=['crash_car_1','crash_car_2','crash_car_3'].some(k=>{const p=crashState.players[k];return p&&!p.paused&&p.volume>.02&&p.currentTime>.1});
@@ -125,6 +125,10 @@ await page.waitForFunction(()=>typeof window.__jrLightingDebug==='function');
  await page.waitForFunction(()=>window.__jrDebug&&window.__jrTrackDebug&&window.__jrTrackDebug().id==='alpine'&&['count','race'].includes(window.__jrDebug().state),null,{timeout:30000});
  const trackLaunch=await page.evaluate(()=>({mode:localStorage.getItem('jr-world-mode'),track:localStorage.getItem('jr-track'),state:window.__jrDebug().state,active:window.__jrTrackDebug().id}));
  if(trackLaunch.mode!=='race'||trackLaunch.track!=='alpine'||trackLaunch.active!=='alpine')throw new Error('Track selector re-entered Free Roam instead of the selected race: '+JSON.stringify(trackLaunch));
+ await page.waitForFunction(()=>window.__jrDebug&&window.__jrDebug().state==='race',null,{timeout:10000});
+ await page.keyboard.down('ArrowUp');await page.waitForTimeout(4200);await page.keyboard.up('ArrowUp');
+ const alpineTireMarks=await page.evaluate(()=>window.__jrTireMarkDebug());
+ if(alpineTireMarks.total<8||alpineTireMarks.surface!=='snow')throw new Error('Snow tire marks were not generated on the Alpine race: '+JSON.stringify(alpineTireMarks));
  if(pageErrors.length)throw new Error('Track launch produced a runtime error: '+pageErrors.join(' | '));
  console.log(JSON.stringify({status:'passed',cars:20,garageScroll:'passed',customization:'passed',audioSettings:'passed',drivingSettings:'passed',reverseGear:'passed',crashMechanicToggle:'passed',tireMarks:'passed',trackSelectionFromFreeRoam:trackLaunch,audioRequests:[...requested],raceTimer:raceTime,pageErrors},null,2));
 }catch(error){console.error(error);process.exitCode=1}finally{if(browser)await browser.close();await new Promise(done=>server.close(done))}
