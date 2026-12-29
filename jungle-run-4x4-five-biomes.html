@@ -616,7 +616,7 @@ soil.onBeforeCompile=sh=>{
       ${TR.id==='canyon'?'grass*=.75+.45*step(.5,fract(vH*.33+fine*.15));':TR.id==='alpine'?'grass=mix(grass,vec3(.24,.27,.31),step(.66,big)*smoothstep(3.,9.,abs(vD)-10.));':''}
       diffuseColor.rgb=mix(grass,dirt,${regionBlendExpr})*uBiomeTint;
       ${FREE_WORLD?'float frostGlint=pow(max(0.,fine-.82)*5.5,3.)*step(1.5,vRegion)*(1.-step(2.5,vRegion));diffuseColor.rgb+=vec3(.075,.09,.105)*frostGlint;':''}
-      ${TR.id==='volcano'?'float lavaCrack=pow(1.-abs(sin(vXZ.x*.085+sin(vXZ.y*.013)*1.5)),22.)*step(.22,fine);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.16,.018),lavaCrack*.78);':TR.id==='coast'?'float saltEdge=smoothstep(.1,.8,fbm(vXZ.x*.035,vXZ.y*.026));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.43,.42),saltEdge*.22);':''}
+      ${TR.id==='volcano'?'float lavaCrack=pow(1.-abs(sin(vXZ.x*.085+sin(vXZ.y*.013)*1.5)),22.)*step(.22,fine);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.16,.018),lavaCrack*.78);':TR.id==='coast'?'float saltEdge=smoothstep(.1,.8,fbm(vXZ*.035));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.43,.42),saltEdge*.22);':''}
       float side=vD<0.?-1.:1.;
       float tu=(abs(vD)-2.35)/.8+.5,inRut=step(0.,tu)*step(tu,1.)*vRoad;
       vec4 clod=texture2D(uClod,vXZ/4.),tread=texture2D(uTread,vec2(tu,vXZ.y/1.12));
