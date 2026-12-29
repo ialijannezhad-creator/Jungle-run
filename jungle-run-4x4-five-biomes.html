@@ -278,9 +278,13 @@ const DAYPARTS={
 };
 const safeGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const START_RACE_AFTER_LOAD=safeGet('jr-start-after-track','0')==='1';
+if(START_RACE_AFTER_LOAD)safeSet('jr-start-after-track','0');
+function confirmSelectedTrack(){safeSet('jr-world-mode','race');safeSet('jr-start-after-track','1');location.reload();}
 const FREE_WORLD=safeGet('jr-world-mode','race')==='free',FREE_WORLD_LENGTH=5000,FREE_WORLD_HALF=220;
 const FREE_WORLD_REGIONS=[{id:'jungle',name:'Emerald Wilds',start:0},{id:'canyon',name:'Redstone Basin',start:1000},{id:'alpine',name:'Frostline Peaks',start:2000},{id:'dunes',name:'Sunscorch Expanse',start:3000},{id:'delta',name:'Mangrove Reach',start:4000}];
 function worldBiomeAt(z){return FREE_WORLD_REGIONS[Math.min(4,Math.max(0,Math.floor(Math.max(0,Math.min(FREE_WORLD_LENGTH-1,z))/1000)))]}
+function terrainRegionAt(z){const q=Math.max(0,Math.min(FREE_WORLD_LENGTH-1,z)),idx=Math.floor(q/1000),nearest=Math.round(q/1000);if(nearest>0&&nearest<5&&Math.abs(q-nearest*1000)<50)return nearest-1+smooth(nearest*1000-50,nearest*1000+50,q);return idx;}
 const FREE_WORLD_POIS=[{id:'canopy-camp',name:'Canopy Ranger Camp',hint:'Old ranger cabins in the rainforest',x:92,z:455},{id:'redstone-ruins',name:'Redstone Ruins',hint:'Abandoned canyon watchtower',x:-118,z:1450},{id:'sky-observatory',name:'Skyline Observatory',hint:'Remote high-altitude research station',x:104,z:2460},{id:'sun-arch',name:'Sun Arch',hint:'Natural stone arch above the dunes',x:-116,z:3450},{id:'delta-lighthouse',name:'Delta Lighthouse',hint:'The old beacon above the tidal flats',x:122,z:4460}];
 function readWorldDiscoveries(){try{const v=JSON.parse(safeGet('jr-world-discoveries','[]'));return Array.isArray(v)?v.filter(x=>FREE_WORLD_POIS.some(p=>p.id===x)):[]}catch(e){return[]}}
 const activeTrack=FREE_WORLD?TRACKS.jungle:(TRACKS[safeGet('jr-track','jungle')]||TRACKS.jungle);
@@ -346,7 +350,7 @@ document.addEventListener('click',ev=>{
   else if(id==='resultHomeBtn'||b.hasAttribute('data-home'))fallbackShowScreen('home');
   else if(id==='playBtn'||id==='raceAgainBtn')fallbackStart(null);
   else if(id==='challengeStartBtn')fallbackStart(window.__jrChallengeChoice||null);
-  else if(id==='confirmTrackBtn')location.reload();
+  else if(id==='confirmTrackBtn')confirmSelectedTrack();
   else if(b.hasAttribute('data-track')){
     document.querySelectorAll('[data-track]').forEach(x=>x.classList.toggle('selected',x===b));
     safeSet('jr-track',b.dataset.track);
@@ -434,7 +438,7 @@ const terr=(x,z)=>{const d=x-cx(z),ad=Math.abs(d),river=nearRiver(z,9,20);let y=
 const ground=(x,z)=>onBridge(z)&&Math.abs(x-cx(z))<HALF?hy(z):terr(x,z);
 
 startupStage='creating WebGL renderer';
-const ren=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance',alpha:false,stencil:false});ren.setPixelRatio(Math.min(devicePixelRatio,.90));ren.info.autoReset=false;app.prepend(ren.domElement);
+const ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false,stencil:false});ren.setPixelRatio(Math.min(devicePixelRatio,screen.width<700?1.05:1.35));ren.info.autoReset=false;app.prepend(ren.domElement);
 let diag=false;perfEl.style.display='none';
 const scene=new T.Scene(),haze=new T.Color(dayDef.haze).lerp(new T.Color(TR.haze),.2);scene.background=haze.clone();scene.fog=null; // scene fog disabled for clarity and lower fragment cost
 const cam=new T.PerspectiveCamera(65,1,.1,500);
@@ -442,9 +446,9 @@ const hemi=new T.HemisphereLight(0xa9b6f0,0x4a3320,dayDef.hemi);scene.add(hemi);
 const sun=new T.DirectionalLight(dayDef.sunHex,dayDef.sunPower);scene.add(sun,sun.target);
 const baseSunIntensity=dayDef.sunPower,baseHemiIntensity=dayDef.hemi;
 /* soft shadows: the shadow box travels with the car */
-const small=Math.min(screen.width,screen.height)<700,RES=small?320:768,BOX=38;
-ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;sun.castShadow=true;
-sun.shadow.mapSize.set(RES,RES);sun.shadow.radius=small?3:5;sun.shadow.bias=-.0006;sun.shadow.normalBias=.06;
+const small=Math.min(screen.width,screen.height)<700,RES=small?512:1024,BOX=38;
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;sun.castShadow=true;
+sun.shadow.mapSize.set(RES,RES);sun.shadow.radius=small?3.5:4.5;sun.shadow.bias=-.0006;sun.shadow.normalBias=.06;
 Object.assign(sun.shadow.camera,{left:-BOX,right:BOX,top:BOX,bottom:-BOX,near:1,far:240});sun.shadow.camera.updateProjectionMatrix();
 const unit=v=>{const l=Math.hypot(...v);return v.map(n=>n/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const SL=unit(dayDef.dir),SR=unit(cross([0,1,0],SL)),SU=cross(SL,SR);
@@ -570,11 +574,11 @@ float carAO(vec2 p){
   return 1.-uShade*(1.-(1.-.68*exp(-dot(q,q)*1.6))*(1.-.55*exp(-dot(w,w)*6.)));}
 `;
 /* ground and road */
-const cols=FREE_WORLD?[-220,-185,-150,-120,-95,-72,-52,-36,-23,-12,0,12,23,36,52,72,95,120,150,185,220]:[-70,-45,-32];
+const cols=FREE_WORLD?Array.from({length:75},(_,i)=>-FREE_WORLD_HALF+i*(FREE_WORLD_HALF*2/74)):[-70,-45,-32];
 if(!FREE_WORLD){for(let d=-24;d<-9;d+=1.5)cols.push(d);for(let d=-8.55;d<=8.55;d+=.45)cols.push(d);for(let d=9;d<=24;d+=1.5)cols.push(d);cols.push(32,45,70)}
-const pos=[],road=[],wet=[],off=[],bend=[],idx=[],STEP=FREE_WORLD?1.25:.6,Z0=-60,rows=Math.ceil((LEN+260)/STEP)+1,N=cols.length;
+const pos=[],road=[],wet=[],off=[],bend=[],region=[],idx=[],STEP=FREE_WORLD?1.25:.6,Z0=-60,rows=Math.ceil((LEN+260)/STEP)+1,N=cols.length;
 for(let r=0;r<rows;r++){const z=Z0+r*STEP;for(const d of cols){const x=cx(z)+d;
-  pos.push(x,terr(x,z)+bump(x,z),z);road.push(FREE_WORLD?0:Math.max(1-smooth(7.7,8.6,Math.abs(d)),channel(z)));wet.push(Math.max(wetAt(x,z),channel(z)));off.push(d);bend.push((cx(z+.5)-cx(z-.5)))}}
+  pos.push(x,terr(x,z)+bump(x,z),z);road.push(FREE_WORLD?0:Math.max(1-smooth(7.7,8.6,Math.abs(d)),channel(z)));wet.push(Math.max(wetAt(x,z),channel(z)));off.push(d);region.push(FREE_WORLD?terrainRegionAt(z):0);bend.push((cx(z+.5)-cx(z-.5)))}}
 for(let r=0;r<rows-1;r++)for(let i=0;i<N-1;i++){const a=r*N+i,b=a+N;idx.push(a,b,a+1,a+1,b,b+1)}
 const tg=new T.BufferGeometry();
 tg.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -582,22 +586,36 @@ tg.setAttribute('aRoad',new T.Float32BufferAttribute(road,1));
 tg.setAttribute('aWet',new T.Float32BufferAttribute(wet,1));
 tg.setAttribute('aD',new T.Float32BufferAttribute(off,1));
 tg.setAttribute('aBend',new T.Float32BufferAttribute(bend,1));
+tg.setAttribute('aRegion',new T.Float32BufferAttribute(region,1));
 const ao=new Float32Array(rows*N).fill(1);tg.setAttribute('aAO',new T.BufferAttribute(ao,1));
 tg.setIndex(idx);tg.computeVertexNormals();
 const PAL=(()=>{if(TR.id==='jungle')return ['.34,.19,.09','.13,.07,.03','.04,.15,.035','.12,.28,.06'];if(TR.id==='canyon')return ['.55,.30,.17','.34,.16,.10','.42,.13,.06','.72,.36,.17'];if(TR.id==='alpine')return ['.70,.75,.80','.45,.55,.66','.82,.86,.92','.97,.98,1.'];if(TR.id==='dunes')return ['.76,.55,.30','.60,.40,.20','.80,.57,.29','.93,.73,.43'];if(TR.id==='delta')return ['.27,.21,.13','.10,.09,.06','.10,.20,.09','.24,.31,.13'];if(TR.id==='volcano')return ['.085,.065,.065','.035,.03,.035','.11,.105,.11','.26,.20,.19'];if(TR.id==='coast')return ['.43,.37,.29','.25,.22,.18','.12,.22,.25','.29,.40,.42'];})();
+const regionPaletteCode=FREE_WORLD?`
+ vec3 dirt,grass;
+ vec3 jD=mix(vec3(.34,.20,.11),vec3(.15,.09,.045),groundWet*.55),jG=mix(vec3(.025,.105,.025),vec3(.11,.24,.055),big);
+ vec3 cD=mix(vec3(.38,.20,.13),vec3(.22,.11,.075),groundWet*.4),cG=mix(vec3(.30,.16,.11),vec3(.55,.34,.22),big);
+ vec3 aD=mix(vec3(.48,.53,.57),vec3(.32,.39,.46),fine*.5),aG=mix(vec3(.69,.77,.83),vec3(.94,.97,1.),big);
+ vec3 dD=mix(vec3(.63,.43,.24),vec3(.43,.29,.16),fine*.45),dG=mix(vec3(.70,.48,.25),vec3(.94,.77,.49),big);
+ vec3 mD=mix(vec3(.20,.17,.12),vec3(.11,.105,.075),groundWet*.6),mG=mix(vec3(.075,.16,.10),vec3(.22,.31,.16),big);
+ if(vRegion<1.){float b=smoothstep(0.,1.,vRegion);dirt=mix(jD,cD,b);grass=mix(jG,cG,b);}
+ else if(vRegion<2.){float b=smoothstep(1.,2.,vRegion);dirt=mix(cD,aD,b);grass=mix(cG,aG,b);}
+ else if(vRegion<3.){float b=smoothstep(2.,3.,vRegion);dirt=mix(aD,dD,b);grass=mix(aG,dG,b);}
+ else {float b=smoothstep(3.,4.,vRegion);dirt=mix(dD,mD,b);grass=mix(dG,mG,b);}
+`:`vec3 dirt=mix(vec3(${PAL[0]}),vec3(${PAL[1]}),groundWet*.8+(1.-fine)*.2);vec3 grass=mix(vec3(${PAL[2]}),vec3(${PAL[3]}),big)*(.85+.3*fine);`;
+const regionBlendExpr=FREE_WORLD?'smoothstep(.28,.74,groundWet+(fine-.5)*.22)':'smoothstep(.25,.75,vRoad+(fine-.5)*.8)';
 const soil=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});
 soil.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,{uClod,uTread,uGroundNoise,uBiomeTint:{value:new T.Vector3(...TR.tint)}},carU);
-  sh.vertexShader='attribute float aRoad,aWet,aD,aBend,aAO;varying float vRoad,vWet,vD,vBend,vAO;varying vec2 vXZ;varying float vH;\n'+sh.vertexShader
-    .replace('#include <begin_vertex>','#include <begin_vertex>\nvRoad=aRoad;vWet=aWet;vD=aD;vBend=aBend;vAO=aAO;vXZ=position.xz;vH=position.y;');
-  sh.fragmentShader='uniform sampler2D uClod,uTread,uGroundNoise;uniform vec3 uBiomeTint;varying float vRoad,vWet,vD,vBend,vAO;varying vec2 vXZ;varying float vH;\n'+CARAO+GLSL+sh.fragmentShader
+  sh.vertexShader='attribute float aRoad,aWet,aD,aBend,aAO,aRegion;varying float vRoad,vWet,vD,vBend,vAO,vRegion;varying vec2 vXZ;varying float vH;\n'+sh.vertexShader
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvRoad=aRoad;vWet=aWet;vD=aD;vBend=aBend;vAO=aAO;vRegion=aRegion;vXZ=position.xz;vH=position.y;');
+  sh.fragmentShader='uniform sampler2D uClod,uTread,uGroundNoise;uniform vec3 uBiomeTint;varying float vRoad,vWet,vD,vBend,vAO,vRegion;varying vec2 vXZ;varying float vH;\n'+CARAO+GLSL+sh.fragmentShader
     .replace('#include <color_fragment>',`
       vec4 gn=texture2D(uGroundNoise,vXZ/8.);float big=gn.r,fine=gn.g;
-      float wetness=smoothstep(.3,.7,vWet+(fine-.5)*.7)*vRoad;
-      vec3 dirt=mix(vec3(${PAL[0]}),vec3(${PAL[1]}),wetness*.8+(1.-fine)*.2);
-      vec3 grass=mix(vec3(${PAL[2]}),vec3(${PAL[3]}),big)*(.85+.3*fine);
+      float groundWet=smoothstep(.3,.7,vWet+(fine-.5)*.7);float wetness=groundWet*${FREE_WORLD?'.58':'vRoad'};
+      ${regionPaletteCode}
       ${TR.id==='canyon'?'grass*=.75+.45*step(.5,fract(vH*.33+fine*.15));':TR.id==='alpine'?'grass=mix(grass,vec3(.24,.27,.31),step(.66,big)*smoothstep(3.,9.,abs(vD)-10.));':''}
-      diffuseColor.rgb=mix(grass,dirt,smoothstep(.25,.75,vRoad+(fine-.5)*.8))*uBiomeTint;
+      diffuseColor.rgb=mix(grass,dirt,${regionBlendExpr})*uBiomeTint;
+      ${FREE_WORLD?'float frostGlint=pow(max(0.,fine-.82)*5.5,3.)*step(1.5,vRegion)*(1.-step(2.5,vRegion));diffuseColor.rgb+=vec3(.075,.09,.105)*frostGlint;':''}
       ${TR.id==='volcano'?'float lavaCrack=pow(1.-abs(sin(vXZ.x*.085+sin(vXZ.y*.013)*1.5)),22.)*step(.22,fine);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.16,.018),lavaCrack*.78);':TR.id==='coast'?'float saltEdge=smoothstep(.1,.8,fbm(vXZ.x*.035,vXZ.y*.026));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.43,.42),saltEdge*.22);':''}
       float side=vD<0.?-1.:1.;
       float tu=(abs(vD)-2.35)/.8+.5,inRut=step(0.,tu)*step(tu,1.)*vRoad;
@@ -702,9 +720,17 @@ const mats={
  canopy:mat(0xffffff,{roughness:.92}),shrub:mat(0xffffff,{roughness:1}),
  fern:mat(0xffffff,{side:T.DoubleSide,roughness:.88}),palm:mat(0xffffff,{side:T.DoubleSide,roughness:.82})
 };
+const chunkAssetCache=new Map();
+function chunkAssetsFor(track){if(chunkAssetCache.has(track.id))return chunkAssetCache.get(track.id);
+ const can=track.biome==='alpine'?new T.ConeGeometry(1,1,8,2):track.biome==='canyon'?new T.IcosahedronGeometry(1,1):track.biome==='desert'?new T.IcosahedronGeometry(1,0):makeCanopy(16,11);
+ const low=track.biome==='alpine'?new T.ConeGeometry(1,1,5,1):track.biome==='canyon'?new T.IcosahedronGeometry(1,0):track.biome==='desert'?new T.IcosahedronGeometry(1,0):makeCanopy(9,7);
+ const colour=track.biome==='alpine'?0x49392d:track.biome==='desert'?0x39734b:track.biome==='canyon'?0x75452c:track.biome==='wetland'?0x594333:0x59402b;
+ const branchColour=track.biome==='desert'?0x39734b:track.biome==='canyon'?0x805034:track.biome==='wetland'?0x65503a:0x674a2d;
+ const m={trunk:mat(colour),branch:mat(branchColour),canopy:mat(0xffffff,{roughness:.92}),shrub:mat(0xffffff,{roughness:1}),fern:mat(0xffffff,{side:T.DoubleSide,roughness:.88}),palm:mat(0xffffff,{side:T.DoubleSide,roughness:.82})};
+ const l={trunk:lowTrunkGeo,branch:lowBranchGeo,canopy:low,shrub:low,fern:lowFern,palm:lowPalm};const out={canopy:can,lowCanopy:low,mats:m,lowGeos:l};chunkAssetCache.set(track.id,out);return out;}
 const solids=[],occ=[],chunks=[],dum=new T.Object3D();
-const green=(h=.30,l=.25)=>{
- const pal=TR.biome==='canyon'?[.055,.43,.32]:TR.biome==='desert'?[.105,.48,.38]:TR.biome==='alpine'?[.29,.34,.24]:TR.biome==='wetland'?[.36,.55,.27]:[.30,.60,.25];
+const green=(h=.30,l=.25,biome=TR.biome)=>{
+ const pal=biome==='canyon'?[.055,.43,.32]:biome==='desert'?[.105,.48,.38]:biome==='alpine'?[.29,.34,.24]:biome==='wetland'?[.36,.55,.27]:[.30,.60,.25];
  return new T.Color().setHSL(rnd(pal[0]-.035,pal[0]+.035),rnd(pal[1]-.12,pal[1]+.12),rnd(pal[2]-.07,pal[2]+.07));
 };
 const featureAssets=(()=>{
@@ -717,12 +743,14 @@ const featureAssets=(()=>{
  return {a:{geo:new T.CylinderGeometry(.45,.58,1,7),mat:mat(0x655039,{roughness:1})},b:{geo:new T.IcosahedronGeometry(1,0),mat:mat(0x526c39,{roughness:1})}};
 })();
 const makeChunk=(z0)=>{
+ const track=FREE_WORLD?TRACKS[worldBiomeAt(z0+30).id]:TR,asset=FREE_WORLD?chunkAssetsFor(track):{canopy,lowCanopy,mats,lowGeos};
+ const chunkCanopy=asset.canopy,chunkLowCanopy=asset.lowCanopy,chunkMats=asset.mats,chunkLowGeos=asset.lowGeos;
  const types=['trunk','branch','canopy','shrub','fern','palm'];
  const lists={};for(const k of types)lists[k]=[];
  const g=new T.Group();g.userData.z=z0+30;
  const add=(k,x,y,z,sx,sy,sz,color,rot=0)=>{
-   if(nearRiver(z,7,11)>.3||TR.id==='canyon'||TR.id==='dunes'||TR.id==='volcano')return;
-   if(TR.id==='alpine'){if(k==='fern'||k==='shrub'||k==='palm')return;if(k==='canopy')color=new T.Color(rnd()<.55?0xf1f6fa:0x2c4a45)}
+   if(nearRiver(z,7,11)>.3||track.id==='canyon'||track.id==='dunes'||track.id==='volcano')return;
+   if(track.id==='alpine'){if(k==='fern'||k==='shrub'||k==='palm')return;if(k==='canopy')color=new T.Color(rnd()<.55?0xf1f6fa:0x2c4a45)}
    lists[k].push({x,y,z,sx,sy,sz,color,rot});
    if(k==='canopy')occ.push([x,z,Math.max(sx,sz)*1.5,.25]);
    else if(k==='shrub')occ.push([x,z,Math.max(sx,sz)*1.2,.25]);
@@ -732,54 +760,54 @@ const makeChunk=(z0)=>{
  };
  for(const side of[-1,1]){
    /* forest floor: layered ferns and low, irregular shrubs */
-   for(let i=0;i<(TR.biome==='desert'?18:TR.biome==='canyon'?30:42);i++){
+   for(let i=0;i<(track.biome==='desert'?18:track.biome==='canyon'?30:42);i++){
      const z=z0+rnd(0,60),d=side*rnd(8.0,17),x=cx(z)+d,y=surf(x,z),s=rnd(.65,1.25);
-     if(i%3===0)add('shrub',x,y+s*.42,z,s*1.15,s*.8,s,green(.30,.23),rnd(0,6.28));
-     else add('fern',x,y,z,s,s,s,green(.31,.28),rnd(0,6.28));
+     if(i%3===0)add('shrub',x,y+s*.42,z,s*1.15,s*.8,s,green(.30,.23,track.biome),rnd(0,6.28));
+     else add('fern',x,y,z,s,s,s,green(.31,.28,track.biome),rnd(0,6.28));
    }
    /* mid-ground trees: tapered trunks, visible limbs and several overlapping crowns */
-   for(let i=0;i<(TR.biome==='desert'?4:TR.biome==='canyon'?10:TR.biome==='alpine'?16:19);i++){
-     const z=z0+rnd(0,60),d=side*rnd(12,34),x=cx(z)+d,y=surf(x,z)-.1,h=TR.biome==='desert'?rnd(2.8,4.4):rnd(5.5,10.5),rad=rnd(.85,1.35);
-     if(TR.id==='canyon'||TR.id==='dunes')continue;
+   for(let i=0;i<(track.biome==='desert'?4:track.biome==='canyon'?10:track.biome==='alpine'?16:19);i++){
+     const z=z0+rnd(0,60),d=side*rnd(12,34),x=cx(z)+d,y=surf(x,z)-.1,h=track.biome==='desert'?rnd(2.8,4.4):rnd(5.5,10.5),rad=rnd(.85,1.35);
+     if(track.id==='canyon'||track.id==='dunes')continue;
      add('trunk',x,y,z,rad,h,rad,new T.Color(0xffffff));if(Math.abs(d)<WALL+1)solids.push({x,z,r:.35*rad});
      const limbN=2+Math.floor(rnd(0,3));
      for(let b=0;b<limbN;b++){
        const ang=rnd(0,Math.PI*2),startY=h*rnd(.48,.82),len=rnd(1.5,3.2),ex=x+Math.cos(ang)*len,ez=z+Math.sin(ang)*len,ey=y+startY+len*.45;
-       if(TR.id!=='alpine')lists.branch.push({x:(x+ex)/2,y:(y+startY+ey)/2,z:(z+ez)/2,sx:1,sy:Math.hypot(len,len*.45),sz:1,color:new T.Color(0xffffff),rot:Math.atan2(ex-x,ez-z),from:[x,y+startY,z],to:[ex,ey,ez]});
+       if(track.id!=='alpine')lists.branch.push({x:(x+ex)/2,y:(y+startY+ey)/2,z:(z+ez)/2,sx:1,sy:Math.hypot(len,len*.45),sz:1,color:new T.Color(0xffffff),rot:Math.atan2(ex-x,ez-z),from:[x,y+startY,z],to:[ex,ey,ez]});
      }
      const crownY=y+h;
-     const count=TR.biome==='alpine'?2+Math.floor(rnd(0,2)):TR.biome==='desert'?1+Math.floor(rnd(0,2)):3+Math.floor(rnd(0,3));
+     const count=track.biome==='alpine'?2+Math.floor(rnd(0,2)):track.biome==='desert'?1+Math.floor(rnd(0,2)):3+Math.floor(rnd(0,3));
      for(let c=0;c<count;c++){
-       const spread=TR.biome==='alpine'?1.5:2.1,ox=rnd(-spread,spread),oz=rnd(-spread,spread),oy=rnd(-.65,1.25),s=TR.biome==='alpine'?rnd(1.2,1.9):TR.biome==='desert'?rnd(.9,1.5):rnd(1.55,2.65);
-       add('canopy',x+ox,crownY+oy,z+oz,s*rnd(.9,1.2),s*rnd(.65,1.05),s,green(.30,.27),rnd(0,6.28));
+       const spread=track.biome==='alpine'?1.5:2.1,ox=rnd(-spread,spread),oz=rnd(-spread,spread),oy=rnd(-.65,1.25),s=track.biome==='alpine'?rnd(1.2,1.9):track.biome==='desert'?rnd(.9,1.5):rnd(1.55,2.65);
+       add('canopy',x+ox,crownY+oy,z+oz,s*rnd(.9,1.2),s*rnd(.65,1.05),s,green(.30,.27,track.biome),rnd(0,6.28));
      }
    }
    /* occasional palms break up the broadleaf canopy silhouette */
-   for(let i=0;i<(TR.biome==='jungle'||TR.biome==='wetland'?4:TR.biome==='desert'?2:0);i++){
+   for(let i=0;i<(track.biome==='jungle'||track.biome==='wetland'?4:track.biome==='desert'?2:0);i++){
      const z=z0+rnd(0,60),x=cx(z)+side*rnd(15,32),y=surf(x,z),h=rnd(4.5,7.5),s=rnd(.85,1.2);
      add('trunk',x,y,z,.55,h,.55,new T.Color(0xffffff));
-     add('palm',x,y+h,z,s,s,s,green(.27,.29),rnd(0,6.28));
+     add('palm',x,y+h,z,s,s,s,green(.27,.29,track.biome),rnd(0,6.28));
    }
    /* distant canopy mass creates a continuous jungle wall without hard blobs */
-   for(let i=0;i<(TR.biome==='desert'?4:TR.biome==='canyon'?6:9);i++){
-     const z=z0+rnd(0,60),x=cx(z)+side*rnd(34,58),y=surf(x,z)+rnd(TR.biome==='desert'?1:3,TR.biome==='desert'?2.5:7),s=TR.biome==='desert'?rnd(1.2,2.4):rnd(3.2,5.8);
-     add('canopy',x,y,z,s*1.25,s,s,green(.29,.19),rnd(0,6.28));
+   for(let i=0;i<(track.biome==='desert'?4:track.biome==='canyon'?6:9);i++){
+     const z=z0+rnd(0,60),x=cx(z)+side*rnd(34,58),y=surf(x,z)+rnd(track.biome==='desert'?1:3,track.biome==='desert'?2.5:7),s=track.biome==='desert'?rnd(1.2,2.4):rnd(3.2,5.8);
+     add('canopy',x,y,z,s*1.25,s,s,green(.29,.19,track.biome),rnd(0,6.28));
    }
  }
  /* Signature scenery: each location gets its own landmark family, not just a foliage recolour. */
  const featureA=[],featureB=[];
  for(let i=0;i<0;i++){
    const z=z0+rnd(2,58),side=i%2?1:-1,d=rnd(10,26),x=cx(z)+side*d,y=surf(x,z);
-   if(TR.id==='canyon'){
+   if(track.id==='canyon'){
      featureA.push({x,y:y+1.2,z,sx:rnd(1.3,2.7),sy:rnd(2.2,5.6),sz:rnd(1.2,3.2),rot:rnd(0,6.28)});
      if(i%3===0)featureB.push({x:x+side*2.1,y:y+2.7,z:z+1,sx:1.1,sy:rnd(3.2,6.2),sz:1.2,rot:rnd(-.3,.3)});
-   }else if(TR.id==='alpine'){
+   }else if(track.id==='alpine'){
      featureA.push({x,y:y+.5,z,sx:rnd(1.1,2.4),sy:rnd(.8,1.8),sz:rnd(1.2,2.6),rot:rnd(0,6.28)});
      if(i%2===0)featureB.push({x:x+side*.4,y:y+1.4,z,sx:rnd(.7,1.3),sy:rnd(1.1,2),sz:rnd(.7,1.3),rot:rnd(0,6.28)});
-   }else if(TR.id==='dunes'){
+   }else if(track.id==='dunes'){
      featureA.push({x,y:y+1.0,z,sx:rnd(.6,1.0),sy:rnd(1.8,3.2),sz:rnd(.6,1.0),rot:rnd(0,6.28)});
      if(i%3===0)featureB.push({x:x+side*.7,y:y+1.1,z:z+.25,sx:.22,sy:rnd(.9,1.5),sz:.22,rot:rnd(-.25,.25),rz:Math.PI/2});
-   }else if(TR.id==='delta'){
+   }else if(track.id==='delta'){
      featureA.push({x,y:y+1.0,z,sx:rnd(.12,.2),sy:rnd(1.4,2.8),sz:rnd(.12,.2),rot:rnd(0,6.28)});
      if(i%2===0)featureB.push({x:x+side*.8,y:y+.4,z:z+.4,sx:rnd(.7,1.4),sy:rnd(.5,.9),sz:rnd(1.1,2),rot:rnd(0,6.28)});
    }else{
@@ -790,17 +818,17 @@ const makeChunk=(z0)=>{
  const addBatch=(items,geo,material,cast=true)=>{if(!items.length)return;const im=new T.InstancedMesh(geo,material,items.length),o=new T.Object3D();
   items.forEach((e,i)=>{o.position.set(e.x,e.y,e.z);o.rotation.set(e.rx||0,e.rot||0,e.rz||0);o.scale.set(e.sx,e.sy,e.sz);o.updateMatrix();im.setMatrixAt(i,o.matrix)});
   im.instanceMatrix.needsUpdate=true;im.castShadow=cast;im.receiveShadow=true;g.add(im)};
- addBatch(featureA,featureAssets.a.geo,featureAssets.a.mat,TR.id!=='delta');
- addBatch(featureB,featureAssets.b.geo,featureAssets.b.mat,TR.id!=='delta');
+ addBatch(featureA,featureAssets.a.geo,featureAssets.a.mat,track.id!=='delta');
+ addBatch(featureB,featureAssets.b.geo,featureAssets.b.mat,track.id!=='delta');
  for(const k of types){
    const L=lists[k];if(!L.length)continue;
-   const baseGeo=k==='trunk'?trunkGeo:k==='branch'?branchGeo:k==='fern'?fernGeo:k==='palm'?palmGeo:canopy;
-   const farGeo=lowGeos[k];baseGeo.computeBoundingSphere();farGeo.computeBoundingSphere();
+   const baseGeo=k==='trunk'?trunkGeo:k==='branch'?branchGeo:k==='fern'?fernGeo:k==='palm'?palmGeo:chunkCanopy;
+   const farGeo=chunkLowGeos[k];baseGeo.computeBoundingSphere();farGeo.computeBoundingSphere();
    /* Two instanced batches share the same transforms. Only one LOD is visible per chunk. */
    const batchGeo=baseGeo.clone(),farBatchGeo=farGeo.clone();
    const bounds=new T.Box3().makeEmpty(),farBounds=new T.Box3().makeEmpty();
-   const mesh=new T.InstancedMesh(batchGeo,mats[k],L.length);
-   const farMesh=new T.InstancedMesh(farBatchGeo,mats[k],L.length);
+   const mesh=new T.InstancedMesh(batchGeo,chunkMats[k],L.length);
+   const farMesh=new T.InstancedMesh(farBatchGeo,chunkMats[k],L.length);
    mesh.castShadow=k==='trunk'||k==='branch'||k==='canopy';
    farMesh.castShadow=false; // distant foliage keeps its appearance but skips costly shadow-map casting
    mesh.receiveShadow=farMesh.receiveShadow=k==='trunk'||k==='canopy';
@@ -962,7 +990,7 @@ function buildRoadRibbon(path){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
  const colors={gravel:0x756f62,dirt:0x8b6842,rock:0x776a5d,snow:0xd9e4e6,sand:0xc9a66b,wood:0x806848,mud:0x59432f};
  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:colors[path.type]||0x806848,roughness:.96,metalness:0,side:T.DoubleSide}));
- mesh.receiveShadow=false;mesh.castShadow=false;mesh.frustumCulled=false;scene.add(mesh);
+ mesh.receiveShadow=true;mesh.castShadow=false;mesh.frustumCulled=false;scene.add(mesh);
  if(path.secret){const edge=new T.Mesh(new T.TubeGeometry(curve,Math.max(24,Math.ceil(curve.getLength()/12)),.11,4,false),new T.MeshBasicMaterial({color:0xe6c37c,transparent:true,opacity:.72}));edge.position.y=.23;edge.frustumCulled=false;scene.add(edge)}
 }
 function roadAt(x,z){
@@ -975,6 +1003,19 @@ function roadAt(x,z){
 }
 function roadSurface(path){const p={gravel:[.9,.9,.98,.88,8],dirt:[.92,.93,.94,.82,7],rock:[.86,.92,.95,.84,6],snow:[.54,.58,.92,.42,2.5],sand:[.76,.65,.81,.92,5],wood:[.95,.94,.93,.9,12],mud:[.62,.68,.82,.58,3]}[path.type]||[.9,.9,.98,.88,8];return{g:p[0],a:p[1],top:p[2],br:p[3],slide:p[4]}}
 activeRoadPaths.forEach(buildRoadRibbon);
+let freeWorldTunnel=false;
+function buildFrostlineTunnel(){
+ const z0=2365,z1=2525,radX=18.4,radY=13.2,stepsZ=36,stepsArc=28,pts=[],ids=[];
+ const center=z=>cx(z)-28+(z-2420)*.08;
+ for(let j=0;j<=stepsZ;j++){const z=z0+(z1-z0)*j/stepsZ,x=center(z),base=ground(x,z)-.12;for(let i=0;i<=stepsArc;i++){const a=Math.PI-i/stepsArc*Math.PI;pts.push(x+Math.cos(a)*radX,base+Math.sin(a)*radY,z);if(j<stepsZ&&i<stepsArc){const a0=j*(stepsArc+1)+i,b0=a0+stepsArc+1;ids.push(a0,b0,a0+1,a0+1,b0,b0+1)}}}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setIndex(ids);geo.computeVertexNormals();const shell=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x34363a,roughness:.98,metalness:0,side:T.DoubleSide}));shell.castShadow=true;shell.receiveShadow=true;shell.frustumCulled=false;scene.add(shell);
+ const stone=new T.MeshStandardMaterial({color:0x716b60,roughness:.96}),trim=new T.MeshStandardMaterial({color:0x9a8f7a,roughness:.9});
+ const makePortal=z=>{const x=center(z),base=ground(x,z)-.1,shape=new T.Shape();shape.moveTo(-23,0);shape.lineTo(23,0);shape.lineTo(23,27);shape.lineTo(-23,27);shape.closePath();const hole=new T.Path();hole.moveTo(-17.2,0);hole.lineTo(-17.2,9);hole.quadraticCurveTo(0,22.4,17.2,9);hole.lineTo(17.2,0);hole.closePath();shape.holes.push(hole);const face=new T.Mesh(new T.ShapeGeometry(shape,24),stone);face.position.set(x,base,z);face.castShadow=true;face.receiveShadow=true;scene.add(face);
+  const arcPts=[];for(let i=0;i<=24;i++){const a=Math.PI-i/24*Math.PI;arcPts.push(new T.Vector3(x+Math.cos(a)*17.2,base+Math.sin(a)*13.2,z-.08))}const lip=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(arcPts),36,.48,8,false),trim);lip.castShadow=true;scene.add(lip);
+  for(const side of[-1,1]){const lamp=new T.Mesh(new T.BoxGeometry(.8,.35,.55),new T.MeshBasicMaterial({color:0xffd18a}));lamp.position.set(x+side*14,base+10,z-.2);scene.add(lamp)}
+ };
+ makePortal(z0);makePortal(z1);freeWorldTunnel=true;
+}
 function buildFreeWorldLandmarks(){
  const M={wood:new T.MeshStandardMaterial({color:0x654a2e,roughness:1}),stone:new T.MeshStandardMaterial({color:0x8a8275,roughness:1}),rock:new T.MeshStandardMaterial({color:0x9b5635,roughness:1}),snow:new T.MeshStandardMaterial({color:0xd7e3e7,roughness:.9}),green:new T.MeshStandardMaterial({color:0x527346,roughness:1}),red:new T.MeshStandardMaterial({color:0xa43d2c,roughness:.8,metalness:.1}),white:new T.MeshStandardMaterial({color:0xe5e4d8,roughness:.8})};
  const add=(g,geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;g.add(o)};
@@ -984,6 +1025,7 @@ function buildFreeWorldLandmarks(){
  place('sky-observatory',g=>{add(g,new T.CylinderGeometry(4.2,5,8,12),M.snow,0,4,0);add(g,new T.SphereGeometry(4.4,12,8),M.white,0,8.5,0,1,.7,1);add(g,new T.CylinderGeometry(.35,.55,10,8),M.stone,5,11,-2,.6,1,.6,0,0,.7)});
  place('sun-arch',g=>{add(g,new T.BoxGeometry(4,18,5),M.rock,-10,9,0);add(g,new T.BoxGeometry(4,16,5),M.rock,10,8,0);add(g,new T.TorusGeometry(10,2.3,7,28,Math.PI),M.rock,0,15,0,1,1,1,0,Math.PI/2,0)});
  place('delta-lighthouse',g=>{add(g,new T.CylinderGeometry(2.4,4,18,12),M.white,0,9,0);add(g,new T.CylinderGeometry(2.7,2.7,2.2,12),M.red,0,8,0);add(g,new T.CylinderGeometry(2.7,2.7,2.2,12),M.red,0,15,0);add(g,new T.SphereGeometry(1.05,10,8),new T.MeshBasicMaterial({color:0xffe6a1}),0,20,0)});
+ buildFrostlineTunnel();
 }
 function buildFreeBiomeDecor(){
  const rockGeo=new T.DodecahedronGeometry(1,0),rockMat=new T.MeshLambertMaterial({color:0x9a5940}),iceGeo=new T.IcosahedronGeometry(1,0),iceMat=new T.MeshLambertMaterial({color:0xb8c7d0}),pineGeo=new T.ConeGeometry(1,1,7),trunkGeoW=new T.CylinderGeometry(.2,.34,1,6),pineMat=new T.MeshLambertMaterial({color:0x294a3d}),trunkMatW=new T.MeshLambertMaterial({color:0x554634}),cactusGeo=new T.CylinderGeometry(.24,.32,1,6),armGeo=new T.CylinderGeometry(.11,.15,1,5),cactusMat=new T.MeshLambertMaterial({color:0x47754c}),reedGeo=new T.CylinderGeometry(.035,.07,1,4),reedMat=new T.MeshLambertMaterial({color:0x718754}),mangroveGeo=new T.CylinderGeometry(.18,.32,1,6),mangroveMat=new T.MeshLambertMaterial({color:0x68513a}),items={rocks:[],ice:[],pines:[],trunks:[],cacti:[],arms:[],reeds:[],mangroves:[]};
@@ -994,7 +1036,7 @@ function buildFreeBiomeDecor(){
   if(id==='dunes'){const h=4+Math.random()*6;put(items.cacti,x,y+h*.5,z,.7,h,.7,Math.random()*6);put(items.arms,x+side*1.1,y+h*.62,z,.32,h*.35,.32,Math.random()*6,side*.4)}
   if(id==='delta'){const h=3+Math.random()*5;put(items.mangroves,x,y+h*.5,z,.5,h,.5,Math.random()*6);for(let r=0;r<3;r++)put(items.reeds,x+Math.random()*2-1,y+1,z+Math.random()*3-1,.12,2+Math.random()*3,.12,Math.random()*6)}
  }}
- const inst=(list,geo,m)=>{if(!list.length)return;const mesh=new T.InstancedMesh(geo,m,list.length),o=new T.Object3D();list.forEach((v,i)=>{o.position.set(v.x,v.y,v.z);o.rotation.set(0,v.ry,v.rz||0);o.scale.set(v.sx,v.sy,v.sz);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;scene.add(mesh)};
+ const inst=(list,geo,m)=>{if(!list.length)return;const mesh=new T.InstancedMesh(geo,m,list.length),o=new T.Object3D();list.forEach((v,i)=>{o.position.set(v.x,v.y,v.z);o.rotation.set(0,v.ry,v.rz||0);o.scale.set(v.sx,v.sy,v.sz);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh)};
  inst(items.rocks,rockGeo,rockMat);inst(items.ice,iceGeo,iceMat);inst(items.pines,pineGeo,pineMat);inst(items.trunks,trunkGeoW,trunkMatW);inst(items.cacti,cactusGeo,cactusMat);inst(items.arms,armGeo,cactusMat);inst(items.reeds,reedGeo,reedMat);inst(items.mangroves,mangroveGeo,mangroveMat);
 }
 
@@ -1012,7 +1054,7 @@ for(const[id,t]of Object.entries(TRACKS)){const el=document.querySelector('[data
 /* the 4x4 */
 const car=new T.Group(),body=new T.Group();body.name='bodywork';car.add(body);scene.add(car);
 const std=(color,roughness,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
-const paint=std(0xf2a71b,.32,.25),black=std(0x191b1a,.82),glass=std(0x1a2a33,.04,.6),red=new T.MeshBasicMaterial({color:0x8a1410});
+const paint=new T.MeshPhysicalMaterial({color:0xf2a71b,roughness:.25,metalness:.58,clearcoat:.92,clearcoatRoughness:.12,envMapIntensity:1.2}),black=std(0x191b1a,.82),glass=std(0x1a2a33,.04,.6),red=new T.MeshBasicMaterial({color:0x8a1410});
 const chrome=std(0xc9ced1,.22,.9),lampW=new T.MeshBasicMaterial({color:0xfff3c0}),amber=new T.MeshBasicMaterial({color:0xd86a10});
 const put=(g,m,x,y,z,parent=body)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o};
 const rod=(a,b,r,m,parent=body)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),o=put(new T.CylinderGeometry(r,r,d.length(),8),m,0,0,0,parent);
@@ -1077,17 +1119,17 @@ function join(group){try{
     group.add(new T.Mesh(g,m));e.old.forEach(o=>group.remove(o))}
 }catch(e){console.warn(e)}}
 join(body);
-const dirtU={uDirt:{value:.1},uCarInv:{value:new T.Matrix4()}};
+const dirtU={uDirt:{value:.1},uCarInv:{value:new T.Matrix4()},uDirtTint:{value:new T.Color(0x53402b)}};
 function dirty(m){m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,dirtU);
   sh.vertexShader='uniform mat4 uCarInv;varying vec3 vCar;\n'+sh.vertexShader
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvCar=(uCarInv*modelMatrix*vec4(transformed,1.)).xyz;');
-  sh.fragmentShader='uniform float uDirt;varying vec3 vCar;\n'+GLSL+sh.fragmentShader
+  sh.fragmentShader='uniform float uDirt;uniform vec3 uDirtTint;varying vec3 vCar;\n'+GLSL+sh.fragmentShader
     .replace('#include <color_fragment>',`#include <color_fragment>
       vec2 q=vec2(vCar.x+vCar.y*.7,vCar.z+vCar.y*1.3);
       float n=fbm(q*2.3)*.7+fbm(q*9.)*.3;
       float reach=uDirt*(1.25-smoothstep(.6,2.3,vCar.y)*.85);
       float splat=smoothstep(.78-reach*.55,.84-reach*.55,n);
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.20,.11,.05),vec3(.50,.32,.17),fbm(q*5.+9.)),splat*.94);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.12,.08,.04),uDirtTint,fbm(q*5.+9.)),splat*.94);
       diffuseColor.rgb*=mix(.45,1.,smoothstep(.55,1.45,vCar.y));`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,1.,splat);')};}
 [paint,black,glass,chrome].forEach(dirty);
@@ -1100,6 +1142,39 @@ for(const [x,z] of[[-1.15,1.25],[1.15,1.25],[-1.15,-1.25],[1.15,-1.25]]){
   for(let i=0;i<3;i++)box(.4,.62,.075,chrome,0,0,0,spin).rotation.x=i*Math.PI/3;
   for(let i=0;i<20;i++){const a=i*Math.PI/10,side=i%2?.11:-.11;box(.25,.07,.11,black,side,Math.cos(a)*.575,Math.sin(a)*.575,spin).rotation.x=a}
   join(spin);wheels.push({steer,spin,x,z,front:z>0})}
+
+/* Persistent contact-patch tracks: a bounded, fading world-space mesh with surface-specific pigment. */
+const MAX_TIRE_MARKS=560,tirePos=new Float32Array(MAX_TIRE_MARKS*12),tireCol=new Float32Array(MAX_TIRE_MARKS*12),tireFade=new Float32Array(MAX_TIRE_MARKS*4),tireLife=new Float32Array(MAX_TIRE_MARKS),tireTTL=new Float32Array(MAX_TIRE_MARKS),tireAlpha=new Float32Array(MAX_TIRE_MARKS),tireIndex=[];
+for(let i=0;i<MAX_TIRE_MARKS;i++){const v=i*4;tireIndex.push(v,v+1,v+2,v+1,v+3,v+2)}
+const tireGeo=new T.BufferGeometry();tireGeo.setAttribute('position',new T.BufferAttribute(tirePos,3).setUsage(T.DynamicDrawUsage));tireGeo.setAttribute('color',new T.BufferAttribute(tireCol,3).setUsage(T.DynamicDrawUsage));tireGeo.setAttribute('aFade',new T.BufferAttribute(tireFade,1).setUsage(T.DynamicDrawUsage));tireGeo.setIndex(tireIndex);tireGeo.setDrawRange(0,MAX_TIRE_MARKS*6);
+const tireMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+tireMaterial.onBeforeCompile=sh=>{sh.vertexShader='attribute float aFade;varying float vTireFade;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTireFade=aFade;');sh.fragmentShader='varying float vTireFade;\n'+sh.fragmentShader.replace('#include <output_fragment>','#include <output_fragment>\ngl_FragColor.a*=vTireFade;')};
+const tireMesh=new T.Mesh(tireGeo,tireMaterial);tireMesh.frustumCulled=false;tireMesh.receiveShadow=false;scene.add(tireMesh);
+let tireCursor=0,tireLastSamples=[null,null,null,null],lastTireSurface='dirt',tireMarkTotal=0;
+const tireSurfaceLooks={mud:{hex:0x39271a,alpha:.82,life:27},wet:{hex:0x293238,alpha:.7,life:20},snow:{hex:0x81919b,alpha:.72,life:42},sand:{hex:0x765333,alpha:.75,life:32},rock:{hex:0x45413c,alpha:.62,life:17},ash:{hex:0x302a2c,alpha:.72,life:25},wood:{hex:0x554331,alpha:.58,life:16},dirt:{hex:0x53402b,alpha:.72,life:25},gravel:{hex:0x5d5142,alpha:.56,life:16}};
+const tireSurfaceColors={mud:new T.Color(0x39271a),wet:new T.Color(0x293238),snow:new T.Color(0x81919b),sand:new T.Color(0x765333),rock:new T.Color(0x45413c),ash:new T.Color(0x302a2c),wood:new T.Color(0x554331),dirt:new T.Color(0x53402b),gravel:new T.Color(0x5d5142)};
+function clearTireMarks(){tireLife.fill(0);tireTTL.fill(0);tireAlpha.fill(0);tireFade.fill(0);tireLastSamples=[null,null,null,null];tireCursor=0;tireMarkTotal=0;tireGeo.attributes.aFade.needsUpdate=true;dirtU.uDirt.value=.1;}
+function addTireSegment(a,b,surface,roadSurfaceHit){const look=tireSurfaceLooks[surface]||tireSurfaceLooks.dirt,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.08)return;
+ const px=dz/len*.205,pz=-dx/len*.205,raise=roadSurfaceHit?.225:.055,i=tireCursor++%MAX_TIRE_MARKS,base=i*12,alphaBase=look.alpha;
+ const corners=[[a.x-px,a.z-pz],[a.x+px,a.z+pz],[b.x-px,b.z-pz],[b.x+px,b.z+pz]];
+ for(let v=0;v<4;v++){const x=corners[v][0],z=corners[v][1],o=base+v*3;tirePos[o]=x;tirePos[o+1]=surf(x,z)+raise;tirePos[o+2]=z;const c=new T.Color(look.hex);if(v===0||v===3)c.multiplyScalar(1.16);tireCol[o]=c.r;tireCol[o+1]=c.g;tireCol[o+2]=c.b;tireFade[i*4+v]=alphaBase*(v===0||v===3?.16:1);}
+ tireLife[i]=look.life;tireTTL[i]=look.life;tireAlpha[i]=alphaBase;tireMarkTotal++;
+}
+function updateTireMarks(dt,fx,fz,roadHit,air,wade){
+ const biome=FREE_WORLD&&freeRoam?worldBiomeAt(s.z).id:TR.id;let surface=roadHit?roadHit.type:({jungle:'mud',delta:'mud',alpine:'snow',dunes:'sand',canyon:'rock',volcano:'ash',coast:'rock'}[biome]||'dirt');
+ if(weatherKind==='snow'&&weatherStrength>.2)surface='snow';else if(weatherKind==='rain'&&weatherStrength>.3&&(biome==='jungle'||biome==='delta'||wetAt(s.x,s.z)>.48))surface='mud';
+ lastTireSurface=surface;dirtU.uDirtTint.value.copy(tireSurfaceColors[surface]||tireSurfaceColors.dirt);
+ const burnout=(key.gas||key.reverse)&&Math.abs(s.v)<5,valid=state==='race'&&!air&&!wade&&(Math.abs(s.v)>2.6||burnout);
+ let added=0;
+ if(!valid){tireLastSamples=[null,null,null,null];}
+ else for(let j=0;j<wheels.length;j++){const w=wheels[j],p={x:s.x+fz*w.x+fx*w.z,z:s.z-fx*w.x+fz*w.z},prev=tireLastSamples[j];
+   if(prev){const d=Math.hypot(p.x-prev.x,p.z-prev.z);if(d>.12){const n=Math.min(7,Math.max(1,Math.floor(d/.62)));let from=prev;for(let k=1;k<=n;k++){const t=k/n,to={x:prev.x+(p.x-prev.x)*t,z:prev.z+(p.z-prev.z)*t};addTireSegment(from,to,surface,!!roadHit);from=to;added++}}
+    else if(burnout){const back={x:p.x-fx*.26,z:p.z-fz*.26};addTireSegment(back,p,surface,!!roadHit);added++;}}
+   tireLastSamples[j]=p;
+ }
+ let alive=0;for(let i=0;i<MAX_TIRE_MARKS;i++){if(tireLife[i]>0)tireLife[i]=Math.max(0,tireLife[i]-dt);const fade=tireTTL[i]>0?tireAlpha[i]*(tireLife[i]/tireTTL[i]):0;if(fade>.002)alive++;const v=i*4;tireFade[v]=fade*.16;tireFade[v+1]=fade;tireFade[v+2]=fade;tireFade[v+3]=fade*.16;}
+ tireMesh.visible=alive>0;if(added){tireGeo.attributes.position.needsUpdate=true;tireGeo.attributes.color.needsUpdate=true;tireGeo.computeVertexNormals()}tireGeo.attributes.aFade.needsUpdate=true;
+}
 
 car.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
 
@@ -1784,7 +1859,7 @@ function applyCarVisuals(obj,id){
 rivalCars.forEach((r,i)=>applyCarVisuals(r.group,['sand','alpine4','rock'][i]));
 function refreshGarageCustomization(obj,id){
  const p=PAINTS[career.paint]||PAINTS.amber,finish=career.finish||'metallic';
- paint.color.setHex(p.hex);paint.roughness=finish==='matte' ? .88 : finish==='gloss' ? .2 : .32;paint.metalness=finish==='metallic' ? .58 : finish==='gloss' ? .28 : .03;
+ paint.color.setHex(p.hex);paint.roughness=finish==='matte' ? .88 : finish==='gloss' ? .16 : .25;paint.metalness=finish==='metallic' ? .62 : finish==='gloss' ? .35 : .03;paint.clearcoat=finish==='matte'?.08:finish==='gloss'?1:.86;paint.clearcoatRoughness=finish==='gloss'?.075:finish==='matte'?.78:.14;
  const wheelColors={alloy:0xc9ced1,beadlock:0xc18a4a,stealth:0x30383b,rally:0xd5b45e};chrome.color.setHex(wheelColors[career.wheelStyle]||wheelColors.alloy);
  obj.traverse(o=>{if(o.name==='wheelSpin'){
   const old=o.getObjectByName('customRimStyle');if(old){o.remove(old);old.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material)n.material.dispose()})}
@@ -1844,7 +1919,7 @@ $('carGrid').addEventListener('click',e=>{const b=e.target.closest('[data-car]')
 $('carActionBtn').onclick=carAction;$('upgradeGrid').addEventListener('click',e=>{const b=e.target.closest('[data-upgrade]');if(b)buyUpgrade(b.dataset.upgrade)});
 $('paintGrid').addEventListener('click',e=>{const b=e.target.closest('[data-paint]');if(b)choosePaint(b.dataset.paint)});
 $('trackGrid').addEventListener('click',e=>{const b=e.target.closest('[data-track]');if(!b)return;document.querySelectorAll('[data-track]').forEach(x=>x.classList.toggle('selected',x===b));safeSet('jr-track',b.dataset.track);});
-$('confirmTrackBtn').onclick=()=>location.reload();
+$('confirmTrackBtn').onclick=confirmSelectedTrack;
 $('daySelect').value=activeDay;$('weatherSelect').value=weatherMode;$('difficultySelect').value=career.difficulty;$('steerRange').value=career.sensitivity;
 $('reverseGearToggle').checked=drivingSettings.reverseEnabled;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;
 $('crashMechanicsToggle').checked=drivingSettings.crashMechanics;
@@ -1895,11 +1970,11 @@ const fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
 let best=0;try{best=+(career.bestTimes[activeTrack.id]||(activeTrack.id==='jungle'?safeGet('jr-best','0'):0))||0}catch(e){}
 if(best)$('best').textContent=fmt(best);
 let s,state='menu',count=0,time=0,menuFrameRendered=false,freeRoam=false;
-function reset(){clearTimeout(window.__jrImpactTimer);clearFx();playerHitUntil=0;raceWallClock=0;crashCine=null;debrisParts.length=0;debrisMesh.count=0;$('impactMsg').classList.remove('show');dirtU.uDirt.value=.1;s={x:cx(0),z:0,y:hy(0),vy:0,v:0,yaw:Math.atan((cx(1)-cx(-1))/2),steer:0};time=0;offRoadTime=0;maxSpeedReached=0;resetRivals();car.position.set(s.x,s.y,s.z);car.rotation.set(0,s.yaw,0);cam.position.set(s.x,s.y+5,-10)}
+function reset(){clearTimeout(window.__jrImpactTimer);clearFx();clearTireMarks();playerHitUntil=0;raceWallClock=0;crashCine=null;debrisParts.length=0;debrisMesh.count=0;$('impactMsg').classList.remove('show');dirtU.uDirt.value=.1;s={x:cx(0),z:0,y:hy(0),vy:0,v:0,yaw:Math.atan((cx(1)-cx(-1))/2),steer:0};time=0;offRoadTime=0;maxSpeedReached=0;resetRivals();car.position.set(s.x,s.y,s.z);car.rotation.set(0,s.yaw,0);cam.position.set(s.x,s.y+5,-10)}
 reset();
-function startRace(challenge=null){if(FREE_WORLD)return;freeRoam=false;$('worldMapHud').hidden=true;activeChallenge=challenge;reset();state='count';resetWeatherForRace();count=3;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;menuFrameRendered=false;garageMode=false;perfFrames=0;perfAt=performance.now();$('menu').hidden=true;$('go').blur();}
+function startRace(challenge=null){freeRoam=false;$('worldMapHud').hidden=true;activeChallenge=challenge;reset();state='count';resetWeatherForRace();count=3;$('reverseBtn').hidden=!drivingSettings.reverseEnabled;menuFrameRendered=false;garageMode=false;perfFrames=0;perfAt=performance.now();$('menu').hidden=true;$('go').blur();}
 window.__jrStartRace=challenge=>startRace(challenge||null);
-$('go').onclick=()=>startRace();$('playBtn').onclick=()=>startRace();$('freeRoamBtn').textContent=FREE_WORLD?'▶ Continue Exploring':'🌍 Free Roam World';$('freeRoamBtn').onclick=()=>startFreeRoam();$('worldExitBtn').onclick=()=>{freeRoam=false;safeSet('jr-world-mode','race');location.reload()};if(FREE_WORLD){$('playBtn').hidden=true;$('freeRoamBtn').classList.add('primary')}
+$('go').onclick=()=>startRace();$('playBtn').onclick=()=>startRace();$('freeRoamBtn').textContent=FREE_WORLD?'▶ ENTER FREE ROAM':'🌍 Free Roam World';$('freeRoamBtn').onclick=()=>startFreeRoam();$('worldExitBtn').onclick=()=>{freeRoam=false;safeSet('jr-world-mode','race');location.reload()};if(FREE_WORLD){$('playBtn').hidden=true;$('freeRoamBtn').classList.add('primary')}
 $('raceAgainBtn').onclick=()=>startRace(activeChallenge);$('challengeStartBtn').onclick=()=>{if(!challengeChoice){$('challengeChoice').textContent='Choose a challenge contract first.';return}startRace(challengeChoice)};
 $('garageBtn').onclick=()=>showScreen('garage');$('resultGarageBtn').onclick=()=>showScreen('garage');$('tracksBtn').onclick=()=>showScreen('track');$('settingsBtn').onclick=()=>showScreen('settings');$('challengesBtn').onclick=()=>showScreen('challenge');
 $('resultHomeBtn').onclick=()=>{state='menu';showScreen('home')};document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>showScreen('home'));
@@ -1972,6 +2047,7 @@ function step(dt,realDt=dt){
   const hs=wheels.map(w=>bump(s.x+fz*w.x+fx*w.z,s.z-fx*w.x+fz*w.z)),lift=air?0:(hs[0]+hs[1]+hs[2]+hs[3])/4;
   car.position.set(s.x,s.y+lift,s.z);
   wheels.forEach((w,i)=>{w.steer.position.y=.56+(air?-.08:Math.max(-.16,Math.min(.16,hs[i]-lift)))});
+  updateTireMarks(dt,fx,fz,roadHit,air,wade);
   car.rotation.order='YXZ';car.rotation.y=s.yaw;
   if(!air){const p=-Math.atan((ground(s.x+fx*1.3,s.z+fz*1.3)-ground(s.x-fx*1.3,s.z-fz*1.3))/2.6);car.rotation.x+=(p-car.rotation.x)*Math.min(1,dt*10)}
   dt_+=dt;
@@ -2013,6 +2089,7 @@ $('coinHome').textContent=career.coins;
 $('homeScreen').hidden=false;app.classList.remove('garage-open');
 $('trackGrid').querySelectorAll('[data-track]').forEach(b=>b.classList.toggle('selected',b.dataset.track===activeTrack.id));
 updateGarageUI();
+if(START_RACE_AFTER_LOAD)startRace();
 let paused=false,shakeOn=safeGet('jr-shake','1')==='1';
 let photoMode=false,photoWasPaused=false,photoYaw=0,photoPitch=.16,photoDistance=14,photoDrag=false,photoLastX=0,photoLastY=0;
 function updatePhotoCamera(){if(!photoMode)return;const y=s.y+1.45,cp=Math.cos(photoPitch);cam.position.set(s.x+Math.sin(photoYaw)*photoDistance*cp,y+Math.sin(photoPitch)*photoDistance,s.z+Math.cos(photoYaw)*photoDistance*cp);cam.fov=52;cam.updateProjectionMatrix();cam.lookAt(s.x,y,s.z)}
@@ -2189,7 +2266,8 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrT
 if(location.hostname==='127.0.0.1'||location.hostname==='localhost')window.__jrDebugImpact=()=>JR_AUDIO.impact(.96);
 const audioKeys=['master','music','engine','effects','impacts','environment'];audioKeys.forEach(k=>{const el=$('audio'+k.charAt(0).toUpperCase()+k.slice(1));el.value=Math.round(JR_AUDIO.settingsNow()[k]*100);el.oninput=()=>JR_AUDIO.setVolume(k,+el.value/100)});$('audioMute').checked=JR_AUDIO.settingsNow().mute;$('audioMute').onchange=()=>JR_AUDIO.setMute($('audioMute').checked);document.addEventListener('pointerdown',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('touchstart',()=>JR_AUDIO.unlock(),{capture:true,passive:true});document.addEventListener('keydown',()=>JR_AUDIO.unlock(),{capture:true});
 window.__jrDebug=()=>({state,paused,garageMode,menuFrameRendered,count,time,speed:s&&s.v,playerZ:s&&s.z,reverseEnabled:drivingSettings.reverseEnabled,crashMechanics:drivingSettings.crashMechanics});
-window.__jrWorldDebug=()=>({worldMode:FREE_WORLD,freeRoam,worldLength:LEN,worldWidth:FREE_WORLD_HALF*2,region:FREE_WORLD?worldBiomeAt(s.z).name:null,roads:activeRoadPaths.length,secretRoutes:activeRoadPaths.filter(p=>p.secret).length,poiCount:FREE_WORLD_POIS.length,discovered:worldDiscovered.length,mapVisible:FREE_WORLD&&!$('worldMapHud').hidden});
+window.__jrWorldDebug=()=>({worldMode:FREE_WORLD,freeRoam,worldLength:LEN,worldWidth:FREE_WORLD_HALF*2,region:FREE_WORLD?worldBiomeAt(s.z).name:null,roads:activeRoadPaths.length,secretRoutes:activeRoadPaths.filter(p=>p.secret).length,poiCount:FREE_WORLD_POIS.length,discovered:worldDiscovered.length,mapVisible:FREE_WORLD&&!$('worldMapHud').hidden,mountainTunnel:freeWorldTunnel,terrainColumns:N,biomeChunks:chunks.length,shadowsEnabled:ren.shadowMap.enabled});
+window.__jrTireMarkDebug=()=>({count:Array.from(tireLife).filter(v=>v>0).length,total:tireMarkTotal,surface:lastTireSurface,visible:tireMesh.visible,limit:MAX_TIRE_MARKS,transparent:tireMaterial.transparent});
 window.__jrTrackSecretDebug=()=>Object.fromEntries(Object.entries(TRACK_SECRET_ROADS).map(([id,paths])=>[id,paths.map(p=>({id:p.id,name:p.name,width:p.width}))]));
 window.__jrTrackDebug=()=>({id:TR.id,name:TR.name,roadSegments:roadSegments.length,secretRoutes:(TRACK_SECRET_ROADS[TR.id]||[]).length,volcanicFeatures:TR.id==='volcano',coastalWater:TR.id==='coast'});
 let last=performance.now();
