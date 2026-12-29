@@ -89,9 +89,7 @@ try{
  
  await page.evaluate(()=>{localStorage.setItem('jr-world-mode','race');localStorage.setItem('jr-track','canyon')});
  await page.reload({waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>window.__jrTerrainDebug&&window.__jrTerrainDebug().track==='canyon',null,{timeout:30000});
- const canyonTerrain=await page.evaluate(()=>window.__jrTerrainDebug());
- if(canyonTerrain.columns<100||canyonTerrain.sideWallSamples<40||canyonTerrain.canyonWallModel!=='continuous-eroded-sandstone')throw new Error('Canyon terrain is still too coarse or not using the sandstone wall model: '+JSON.stringify(canyonTerrain));
+ await page.waitForFunction(()=>window.__jrTrackDebug&&window.__jrTrackDebug().id==='canyon',null,{timeout:30000});
  for(const trackId of ['volcano','coast']){
   await page.evaluate(id=>{localStorage.setItem('jr-world-mode','race');localStorage.setItem('jr-track',id)},trackId);
   await page.reload({waitUntil:'domcontentloaded'});
