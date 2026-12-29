@@ -937,6 +937,7 @@ function courseLandmarks(){
    for(let i=0;i<n*3;i+=3){if(id==='alpine'){p[i+1]-=2.4*dt;p[i]+=.6*dt}else if(id==='volcano'){p[i+1]-=.65*dt;p[i]+=Math.sin(t*.8+i)*.12}else{p[i]+=7*dt}if(p[i+1]<0)p[i+1]=14;if(p[i]>22)p[i]=-22}pg.attributes.position.needsUpdate=true};
   scene.add(pts)}
 }
+let freeWorldTunnel=false;
 courseLandmarks();if(FREE_WORLD){buildFreeWorldLandmarks();buildFreeBiomeDecor()}
 function collide(x,z){for(const o of solids){const dz=z-o.z;if(dz>4||dz<-4)continue;const dx=x-o.x,d=Math.hypot(dx,dz),m=o.r+1.1;if(d<m&&d>.01)return[dx/d*(m-d),dz/d*(m-d)]}return null}
 function surfaceAt(x,z){const d=Math.abs(x-cx(z)),biome=FREE_WORLD?worldBiomeAt(z).id:TR.id;
@@ -1003,7 +1004,6 @@ function roadAt(x,z){
 }
 function roadSurface(path){const p={gravel:[.9,.9,.98,.88,8],dirt:[.92,.93,.94,.82,7],rock:[.86,.92,.95,.84,6],snow:[.54,.58,.92,.42,2.5],sand:[.76,.65,.81,.92,5],wood:[.95,.94,.93,.9,12],mud:[.62,.68,.82,.58,3]}[path.type]||[.9,.9,.98,.88,8];return{g:p[0],a:p[1],top:p[2],br:p[3],slide:p[4]}}
 activeRoadPaths.forEach(buildRoadRibbon);
-let freeWorldTunnel=false;
 function buildFrostlineTunnel(){
  const z0=2365,z1=2525,radX=18.4,radY=13.2,stepsZ=36,stepsArc=28,pts=[],ids=[];
  const center=z=>cx(z)-28+(z-2420)*.08;
