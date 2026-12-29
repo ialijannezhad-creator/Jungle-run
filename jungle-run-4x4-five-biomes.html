@@ -1160,13 +1160,13 @@ tireGeo.setAttribute('position',new T.BufferAttribute(tirePos,3).setUsage(T.Dyna
 tireGeo.setAttribute('color',new T.BufferAttribute(tireCol,3).setUsage(T.DynamicDrawUsage));
 tireGeo.setAttribute('aFade',new T.BufferAttribute(tireFade,1).setUsage(T.DynamicDrawUsage));
 tireGeo.setAttribute('aGloss',new T.BufferAttribute(tireGloss,1).setUsage(T.DynamicDrawUsage));
-tireGeo.setAttribute('uv',new T.BufferAttribute(tireUv,2).setUsage(T.DynamicDrawUsage));
+tireGeo.setAttribute('aTireUv',new T.BufferAttribute(tireUv,2).setUsage(T.DynamicDrawUsage));
 tireGeo.setIndex(tireIndex);tireGeo.setDrawRange(0,MAX_TIRE_MARKS*TIRE_INDEX_PER);
 const tireMaterial=new T.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.94,metalness:.025,
  clearcoat:.52,clearcoatRoughness:.2,transparent:true,opacity:.96,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
 tireMaterial.onBeforeCompile=sh=>{
- sh.vertexShader='attribute float aFade,aGloss;varying float vTireFade,vTireGloss;varying vec2 vTireUv;\n'+
-  sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTireFade=aFade;vTireGloss=aGloss;vTireUv=uv;');
+ sh.vertexShader='attribute float aFade,aGloss;attribute vec2 aTireUv;varying float vTireFade,vTireGloss;varying vec2 vTireUv;\n'+
+  sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTireFade=aFade;vTireGloss=aGloss;vTireUv=aTireUv;');
  sh.fragmentShader='varying float vTireFade,vTireGloss;varying vec2 vTireUv;\n'+sh.fragmentShader
   .replace('#include <color_fragment>',`#include <color_fragment>
     float treadPhase=fract(vTireUv.y*3.15+vTireUv.x*1.55);
@@ -1253,7 +1253,7 @@ function updateTireMarks(dt,fx,fz,roadHit,air,wade){
   const v=i*TIRE_VERTS;for(let k=0;k<TIRE_VERTS;k++)tireFade[v+k]=fade*(k%TIRE_ACROSS===0||k%TIRE_ACROSS===TIRE_ACROSS-1?.7:1);
  }
  tireMesh.visible=alive>0;
- if(added){tireGeo.attributes.position.needsUpdate=true;tireGeo.attributes.color.needsUpdate=true;tireGeo.attributes.uv.needsUpdate=true;tireGeo.computeVertexNormals()}
+ if(added){tireGeo.attributes.position.needsUpdate=true;tireGeo.attributes.color.needsUpdate=true;tireGeo.attributes.aTireUv.needsUpdate=true;tireGeo.computeVertexNormals()}
  tireGeo.attributes.aFade.needsUpdate=true;
 }
 window.__jrGraphicsDebug=()=>({pixelRatio:ren.getPixelRatio(),shadowMapSize:RES,terrainLod:'full-resolution-active-chunks',tireGeometry:'raised-tread-contact-patch',physicalTireMaterial:tireMaterial.isMeshPhysicalMaterial});
