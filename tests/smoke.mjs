@@ -87,6 +87,11 @@ try{
  await page.evaluate(()=>{const e=document.querySelector('#weatherSelect');e.value='dust';e.dispatchEvent(new Event('change',{bubbles:true}))});await page.waitForTimeout(1400);const dustWeather=await page.evaluate(()=>window.__jrWeatherDebug());if(dustWeather.kind!=='dust'||!dustWeather.dustVisible||dustWeather.dustAlpha<.35||dustWeather.windSpeed<8||dustWeather.environmentGodRaysVisible||dustWeather.sunIntensity>=dustWeather.baseSunIntensity)throw new Error('Dust storm particles, strong wind, overcast or sun dimming did not activate: '+JSON.stringify(dustWeather));
  await page.evaluate(()=>{const e=document.querySelector('#weatherSelect');e.value='rain';e.dispatchEvent(new Event('change',{bubbles:true}))});await page.waitForTimeout(900);
  
+ await page.evaluate(()=>{localStorage.setItem('jr-world-mode','race');localStorage.setItem('jr-track','canyon')});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.__jrTerrainDebug&&window.__jrTerrainDebug().track==='canyon',null,{timeout:30000});
+ const canyonTerrain=await page.evaluate(()=>window.__jrTerrainDebug());
+ if(canyonTerrain.columns<100||canyonTerrain.sideWallSamples<40||canyonTerrain.canyonWallModel!=='continuous-eroded-sandstone')throw new Error('Canyon terrain is still too coarse or not using the sandstone wall model: '+JSON.stringify(canyonTerrain));
  for(const trackId of ['volcano','coast']){
   await page.evaluate(id=>{localStorage.setItem('jr-world-mode','race');localStorage.setItem('jr-track',id)},trackId);
   await page.reload({waitUntil:'domcontentloaded'});
