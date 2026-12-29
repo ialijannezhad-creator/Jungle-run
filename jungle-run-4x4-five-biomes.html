@@ -15,7 +15,7 @@
 @media(max-width:360px){#garageScreen .garageTabs{gap:2px;padding:5px}#garageScreen .garageTab{font-size:9px;padding:8px 1px}}
 </style>
 </head><body>
-<title>Jungle Run 4x4 - Offroad Championship</title>
+<title>Jungle Run · build 2026.12.29-r3 4x4 - Offroad Championship</title>
 <meta name="claude:search" content="A 3D off-road time trial built with Three.js. Drive a 4x4, seen from behind, along a winding dirt road through jungle and beat your best time. Keyboard or touch controls. A rally-style driving game.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&display=swap">
@@ -438,7 +438,7 @@ const terr=(x,z)=>{const d=x-cx(z),ad=Math.abs(d),river=nearRiver(z,9,20);let y=
 const ground=(x,z)=>onBridge(z)&&Math.abs(x-cx(z))<HALF?hy(z):terr(x,z);
 
 startupStage='creating WebGL renderer';
-const ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false,stencil:false});ren.setPixelRatio(Math.min(devicePixelRatio,screen.width<700?1.05:1.35));ren.info.autoReset=false;app.prepend(ren.domElement);
+const ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false,stencil:false});ren.setPixelRatio(Math.min(devicePixelRatio,screen.width<700?1.25:1.5));ren.info.autoReset=false;app.prepend(ren.domElement);
 let diag=false;perfEl.style.display='none';
 const scene=new T.Scene(),haze=new T.Color(dayDef.haze).lerp(new T.Color(TR.haze),.2);scene.background=haze.clone();scene.fog=null; // scene fog disabled for clarity and lower fragment cost
 const cam=new T.PerspectiveCamera(65,1,.1,500);
@@ -446,9 +446,9 @@ const hemi=new T.HemisphereLight(0xa9b6f0,0x4a3320,dayDef.hemi);scene.add(hemi);
 const sun=new T.DirectionalLight(dayDef.sunHex,dayDef.sunPower);scene.add(sun,sun.target);
 const baseSunIntensity=dayDef.sunPower,baseHemiIntensity=dayDef.hemi;
 /* soft shadows: the shadow box travels with the car */
-const small=Math.min(screen.width,screen.height)<700,RES=small?512:1024,BOX=38;
+const small=Math.min(screen.width,screen.height)<700,RES=small?1024:2048,BOX=small?34:38;
 ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;sun.castShadow=true;
-sun.shadow.mapSize.set(RES,RES);sun.shadow.radius=small?3.5:4.5;sun.shadow.bias=-.0006;sun.shadow.normalBias=.06;
+sun.shadow.mapSize.set(RES,RES);sun.shadow.radius=small?3:4;sun.shadow.bias=-.00045;sun.shadow.normalBias=.035;
 Object.assign(sun.shadow.camera,{left:-BOX,right:BOX,top:BOX,bottom:-BOX,near:1,far:240});sun.shadow.camera.updateProjectionMatrix();
 const unit=v=>{const l=Math.hypot(...v);return v.map(n=>n/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const SL=unit(dayDef.dir),SR=unit(cross([0,1,0],SL)),SU=cross(SL,SR);
@@ -1143,39 +1143,121 @@ for(const [x,z] of[[-1.15,1.25],[1.15,1.25],[-1.15,-1.25],[1.15,-1.25]]){
   for(let i=0;i<20;i++){const a=i*Math.PI/10,side=i%2?.11:-.11;box(.25,.07,.11,black,side,Math.cos(a)*.575,Math.sin(a)*.575,spin).rotation.x=a}
   join(spin);wheels.push({steer,spin,x,z,front:z>0})}
 
-/* Persistent contact-patch tracks: a bounded, fading world-space mesh with surface-specific pigment. */
-const MAX_TIRE_MARKS=560,tirePos=new Float32Array(MAX_TIRE_MARKS*12),tireCol=new Float32Array(MAX_TIRE_MARKS*12),tireFade=new Float32Array(MAX_TIRE_MARKS*4),tireLife=new Float32Array(MAX_TIRE_MARKS),tireTTL=new Float32Array(MAX_TIRE_MARKS),tireAlpha=new Float32Array(MAX_TIRE_MARKS),tireIndex=[];
-for(let i=0;i<MAX_TIRE_MARKS;i++){const v=i*4;tireIndex.push(v,v+1,v+2,v+1,v+3,v+2)}
-const tireGeo=new T.BufferGeometry();tireGeo.setAttribute('position',new T.BufferAttribute(tirePos,3).setUsage(T.DynamicDrawUsage));tireGeo.setAttribute('color',new T.BufferAttribute(tireCol,3).setUsage(T.DynamicDrawUsage));tireGeo.setAttribute('aFade',new T.BufferAttribute(tireFade,1).setUsage(T.DynamicDrawUsage));tireGeo.setIndex(tireIndex);tireGeo.setDrawRange(0,MAX_TIRE_MARKS*6);
-const tireMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
-tireMaterial.onBeforeCompile=sh=>{sh.vertexShader='attribute float aFade;varying float vTireFade;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTireFade=aFade;');sh.fragmentShader='varying float vTireFade;\n'+sh.fragmentShader.replace('#include <output_fragment>','#include <output_fragment>\ngl_FragColor.a*=vTireFade;')};
-const tireMesh=new T.Mesh(tireGeo,tireMaterial);tireMesh.frustumCulled=false;tireMesh.receiveShadow=false;scene.add(tireMesh);
-let tireCursor=0,tireLastSamples=[null,null,null,null],lastTireSurface='dirt',tireMarkTotal=0;
-const tireSurfaceLooks={mud:{hex:0x39271a,alpha:.82,life:27},wet:{hex:0x293238,alpha:.7,life:20},snow:{hex:0x81919b,alpha:.72,life:42},sand:{hex:0x765333,alpha:.75,life:32},rock:{hex:0x45413c,alpha:.62,life:17},ash:{hex:0x302a2c,alpha:.72,life:25},wood:{hex:0x554331,alpha:.58,life:16},dirt:{hex:0x53402b,alpha:.72,life:25},gravel:{hex:0x5d5142,alpha:.56,life:16}};
+/* Raised, surface-aware tyre contact patches. Each mark is a small profiled strip:
+   pressed centre, two shoulder berms, embossed tread blocks and a physical clearcoat response. */
+const MAX_TIRE_MARKS=small?2048:4096,TIRE_ACROSS=7,TIRE_VERTS=TIRE_ACROSS*2,TIRE_INDEX_PER=6*(TIRE_ACROSS-1);
+const TIRE_PROFILE=[-1,-.68,-.32,0,.32,.68,1];
+const tirePos=new Float32Array(MAX_TIRE_MARKS*TIRE_VERTS*3),tireCol=new Float32Array(MAX_TIRE_MARKS*TIRE_VERTS*3),
+ tireFade=new Float32Array(MAX_TIRE_MARKS*TIRE_VERTS),tireGloss=new Float32Array(MAX_TIRE_MARKS*TIRE_VERTS),
+ tireUv=new Float32Array(MAX_TIRE_MARKS*TIRE_VERTS*2),tireLife=new Float32Array(MAX_TIRE_MARKS),
+ tireTTL=new Float32Array(MAX_TIRE_MARKS),tireAlpha=new Float32Array(MAX_TIRE_MARKS),tireIndex=[];
+for(let i=0;i<MAX_TIRE_MARKS;i++){
+ const base=i*TIRE_VERTS;
+ for(let k=0;k<TIRE_ACROSS-1;k++){const a=base+k,b=base+TIRE_ACROSS+k,c=base+k+1,d=base+TIRE_ACROSS+k+1;tireIndex.push(a,b,c,c,b,d)}
+}
+const tireGeo=new T.BufferGeometry();
+tireGeo.setAttribute('position',new T.BufferAttribute(tirePos,3).setUsage(T.DynamicDrawUsage));
+tireGeo.setAttribute('color',new T.BufferAttribute(tireCol,3).setUsage(T.DynamicDrawUsage));
+tireGeo.setAttribute('aFade',new T.BufferAttribute(tireFade,1).setUsage(T.DynamicDrawUsage));
+tireGeo.setAttribute('aGloss',new T.BufferAttribute(tireGloss,1).setUsage(T.DynamicDrawUsage));
+tireGeo.setAttribute('uv',new T.BufferAttribute(tireUv,2).setUsage(T.DynamicDrawUsage));
+tireGeo.setIndex(tireIndex);tireGeo.setDrawRange(0,MAX_TIRE_MARKS*TIRE_INDEX_PER);
+const tireMaterial=new T.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.94,metalness:.025,
+ clearcoat:.52,clearcoatRoughness:.2,transparent:true,opacity:.96,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+tireMaterial.onBeforeCompile=sh=>{
+ sh.vertexShader='attribute float aFade,aGloss;varying float vTireFade,vTireGloss;varying vec2 vTireUv;\n'+
+  sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTireFade=aFade;vTireGloss=aGloss;vTireUv=uv;');
+ sh.fragmentShader='varying float vTireFade,vTireGloss;varying vec2 vTireUv;\n'+sh.fragmentShader
+  .replace('#include <color_fragment>',`#include <color_fragment>
+    float treadPhase=fract(vTireUv.y*3.15+vTireUv.x*1.55);
+    float treadGroove=1.-smoothstep(.055,.13,abs(treadPhase-.5));
+    diffuseColor.rgb*=1.-treadGroove*.16;`)
+  .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(roughnessFactor,max(.16,.94-vTireGloss*.78),vTireGloss);`)
+  .replace('#include <output_fragment>','#include <output_fragment>\ngl_FragColor.a*=vTireFade;');
+};
+const tireMesh=new T.Mesh(tireGeo,tireMaterial);tireMesh.frustumCulled=false;tireMesh.castShadow=true;tireMesh.receiveShadow=true;tireMesh.renderOrder=2;scene.add(tireMesh);
+let tireCursor=0,tireLastSamples=[null,null,null,null],tireTravel=[0,0,0,0],lastTireSurface='dirt',tireMarkTotal=0;
+const tireSurfaceLooks={
+ mud:{hex:0x382315,edgeHex:0x755137,alpha:.96,life:100,gloss:.88,depth:.065,berm:.065},
+ wet:{hex:0x26343b,edgeHex:0x52636a,alpha:.94,life:88,gloss:1,depth:.035,berm:.028},
+ snow:{hex:0x9caab5,edgeHex:0xe5edf2,alpha:.98,life:130,gloss:.62,depth:.038,berm:.075},
+ sand:{hex:0x8a6943,edgeHex:0xc2a274,alpha:.96,life:120,gloss:.05,depth:.045,berm:.045},
+ rock:{hex:0x514b43,edgeHex:0x82786b,alpha:.82,life:82,gloss:.08,depth:.018,berm:.018},
+ ash:{hex:0x302a2c,edgeHex:0x76615b,alpha:.94,life:95,gloss:.12,depth:.04,berm:.035},
+ wood:{hex:0x554331,edgeHex:0x907451,alpha:.8,life:72,gloss:.08,depth:.018,berm:.018},
+ dirt:{hex:0x4c3825,edgeHex:0x866342,alpha:.94,life:105,gloss:.18,depth:.052,berm:.052},
+ gravel:{hex:0x554b3d,edgeHex:0x8b7b63,alpha:.84,life:78,gloss:.07,depth:.026,berm:.024}
+};
 const tireSurfaceColors={mud:new T.Color(0x39271a),wet:new T.Color(0x293238),snow:new T.Color(0x81919b),sand:new T.Color(0x765333),rock:new T.Color(0x45413c),ash:new T.Color(0x302a2c),wood:new T.Color(0x554331),dirt:new T.Color(0x53402b),gravel:new T.Color(0x5d5142)};
-function clearTireMarks(){tireLife.fill(0);tireTTL.fill(0);tireAlpha.fill(0);tireFade.fill(0);tireLastSamples=[null,null,null,null];tireCursor=0;tireMarkTotal=0;tireGeo.attributes.aFade.needsUpdate=true;dirtU.uDirt.value=.1;}
-function addTireSegment(a,b,surface,roadSurfaceHit){const look=tireSurfaceLooks[surface]||tireSurfaceLooks.dirt,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.08)return;
- const px=dz/len*.205,pz=-dx/len*.205,raise=roadSurfaceHit?.225:.055,i=tireCursor++%MAX_TIRE_MARKS,base=i*12,alphaBase=look.alpha;
- const corners=[[a.x-px,a.z-pz],[a.x+px,a.z+pz],[b.x-px,b.z-pz],[b.x+px,b.z+pz]];
- for(let v=0;v<4;v++){const x=corners[v][0],z=corners[v][1],o=base+v*3;tirePos[o]=x;tirePos[o+1]=surf(x,z)+raise;tirePos[o+2]=z;const c=new T.Color(look.hex);if(v===0||v===3)c.multiplyScalar(1.16);tireCol[o]=c.r;tireCol[o+1]=c.g;tireCol[o+2]=c.b;tireFade[i*4+v]=alphaBase*(v===0||v===3?.16:1);}
- tireLife[i]=look.life;tireTTL[i]=look.life;tireAlpha[i]=alphaBase;tireMarkTotal++;
+function clearTireMarks(){
+ tireLife.fill(0);tireTTL.fill(0);tireAlpha.fill(0);tireFade.fill(0);tireLastSamples=[null,null,null,null];tireTravel=[0,0,0,0];tireCursor=0;tireMarkTotal=0;
+ tireGeo.attributes.aFade.needsUpdate=true;tireMesh.visible=false;dirtU.uDirt.value=.1;
+}
+function addTireSegment(a,b,surface,roadSurfaceHit){
+ const look=tireSurfaceLooks[surface]||tireSurfaceLooks.dirt,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.045)return;
+ const sideX=dz/len,sideZ=-dx/len,halfWidth=.235,i=tireCursor++%MAX_TIRE_MARKS,baseVertex=i*TIRE_VERTS,baseFloat=baseVertex*3;
+ const baseLift=roadSurfaceHit?.192:.012,baseTint=new T.Color(look.hex),edgeTint=new T.Color(look.edgeHex);
+ for(let end=0;end<2;end++){
+  const p=end?b:a,distance=Number.isFinite(p.distance)?p.distance:(p.z*.65+p.x*.35);
+  for(let k=0;k<TIRE_ACROSS;k++){
+   const v=end*TIRE_ACROSS+k,vo=baseFloat+v*3,side=TIRE_PROFILE[k],x=p.x+sideX*side*halfWidth,z=p.z+sideZ*side*halfWidth;
+   const edge=Math.abs(side),profile=look.berm*(edge>.55?1:edge>.2?.28:0)-look.depth*(1-edge*.72);
+   tirePos[vo]=x;tirePos[vo+1]=surf(x,z)+baseLift+profile;tirePos[vo+2]=z;
+   const colour=baseTint.clone().lerp(edgeTint,Math.pow(edge,1.8)*.72);
+   if(k===1||k===5)colour.multiplyScalar(.78);
+   tireCol[vo]=colour.r;tireCol[vo+1]=colour.g;tireCol[vo+2]=colour.b;
+   tireFade[baseVertex+v]=look.alpha*(edge>.96?.7:1);
+   tireGloss[baseVertex+v]=look.gloss;
+   tireUv[(baseVertex+v)*2]=k/(TIRE_ACROSS-1);tireUv[(baseVertex+v)*2+1]=distance;
+  }
+ }
+ tireLife[i]=look.life;tireTTL[i]=look.life;tireAlpha[i]=look.alpha;tireMarkTotal++;
+}
+function tireSurfaceAt(x,z,roadHit){
+ const biome=FREE_WORLD&&freeRoam?worldBiomeAt(z).id:TR.id;
+ let surface=roadHit?roadHit.type:({jungle:'mud',delta:'mud',alpine:'snow',dunes:'sand',canyon:'rock',volcano:'ash',coast:'rock'}[biome]||'dirt');
+ if(weatherKind==='snow'&&weatherStrength>.2)surface='snow';
+ else if(weatherKind==='rain'&&weatherStrength>.3){
+  if(biome==='jungle'||biome==='delta'||wetAt(x,z)>.48)surface='mud';
+  else surface='wet';
+ }
+ return surface;
 }
 function updateTireMarks(dt,fx,fz,roadHit,air,wade){
- const biome=FREE_WORLD&&freeRoam?worldBiomeAt(s.z).id:TR.id;let surface=roadHit?roadHit.type:({jungle:'mud',delta:'mud',alpine:'snow',dunes:'sand',canyon:'rock',volcano:'ash',coast:'rock'}[biome]||'dirt');
- if(weatherKind==='snow'&&weatherStrength>.2)surface='snow';else if(weatherKind==='rain'&&weatherStrength>.3&&(biome==='jungle'||biome==='delta'||wetAt(s.x,s.z)>.48))surface='mud';
+ const surface=tireSurfaceAt(s.x,s.z,roadHit);
  lastTireSurface=surface;dirtU.uDirtTint.value.copy(tireSurfaceColors[surface]||tireSurfaceColors.dirt);
  const burnout=(key.gas||key.reverse)&&Math.abs(s.v)<5,valid=state==='race'&&!air&&!wade&&(Math.abs(s.v)>2.6||burnout);
  let added=0;
- if(!valid){tireLastSamples=[null,null,null,null];}
- else for(let j=0;j<wheels.length;j++){const w=wheels[j],p={x:s.x+fz*w.x+fx*w.z,z:s.z-fx*w.x+fz*w.z},prev=tireLastSamples[j];
-   if(prev){const d=Math.hypot(p.x-prev.x,p.z-prev.z);if(d>.12){const n=Math.min(7,Math.max(1,Math.floor(d/.62)));let from=prev;for(let k=1;k<=n;k++){const t=k/n,to={x:prev.x+(p.x-prev.x)*t,z:prev.z+(p.z-prev.z)*t};addTireSegment(from,to,surface,!!roadHit);from=to;added++}}
-    else if(burnout){const back={x:p.x-fx*.26,z:p.z-fz*.26};addTireSegment(back,p,surface,!!roadHit);added++;}}
-   tireLastSamples[j]=p;
+ if(!valid){tireLastSamples=[null,null,null,null];tireTravel=[0,0,0,0];}
+ else for(let j=0;j<wheels.length;j++){
+  const w=wheels[j],p={x:s.x+fz*w.x+fx*w.z,z:s.z-fx*w.x+fz*w.z},prev=tireLastSamples[j];
+  if(prev){
+   const d=Math.hypot(p.x-prev.x,p.z-prev.z);
+   if(d>.12){
+    const n=Math.min(10,Math.max(1,Math.ceil(d/.36)));let from=prev;
+    for(let k=1;k<=n;k++){const t=k/n,to={x:prev.x+(p.x-prev.x)*t,z:prev.z+(p.z-prev.z)*t,distance:tireTravel[j]+d*t};addTireSegment(from,to,surface,!!roadHit);from=to;added++}
+    tireTravel[j]+=d;
+   }else if(burnout){
+    const back={x:p.x-fx*.28,z:p.z-fz*.28,distance:tireTravel[j]-.28},front={x:p.x,z:p.z,distance:tireTravel[j]};
+    addTireSegment(back,front,surface,!!roadHit);added++;
+   }
+  }
+  tireLastSamples[j]=p;
  }
- let alive=0;for(let i=0;i<MAX_TIRE_MARKS;i++){if(tireLife[i]>0)tireLife[i]=Math.max(0,tireLife[i]-dt);const fade=tireTTL[i]>0?tireAlpha[i]*(tireLife[i]/tireTTL[i]):0;if(fade>.002)alive++;const v=i*4;tireFade[v]=fade*.16;tireFade[v+1]=fade;tireFade[v+2]=fade;tireFade[v+3]=fade*.16;}
- tireMesh.visible=alive>0;if(added){tireGeo.attributes.position.needsUpdate=true;tireGeo.attributes.color.needsUpdate=true;tireGeo.computeVertexNormals()}tireGeo.attributes.aFade.needsUpdate=true;
+ let alive=0;
+ for(let i=0;i<MAX_TIRE_MARKS;i++){
+  if(tireLife[i]>0)tireLife[i]=Math.max(0,tireLife[i]-dt);
+  const fade=tireTTL[i]>0?tireAlpha[i]*(tireLife[i]/tireTTL[i]):0;
+  if(fade>.002)alive++;
+  const v=i*TIRE_VERTS;for(let k=0;k<TIRE_VERTS;k++)tireFade[v+k]=fade*(k%TIRE_ACROSS===0||k%TIRE_ACROSS===TIRE_ACROSS-1?.7:1);
+ }
+ tireMesh.visible=alive>0;
+ if(added){tireGeo.attributes.position.needsUpdate=true;tireGeo.attributes.color.needsUpdate=true;tireGeo.attributes.uv.needsUpdate=true;tireGeo.computeVertexNormals()}
+ tireGeo.attributes.aFade.needsUpdate=true;
 }
-
+window.__jrGraphicsDebug=()=>({pixelRatio:ren.getPixelRatio(),shadowMapSize:RES,terrainLod:'full-resolution-active-chunks',tireGeometry:'raised-tread-contact-patch',physicalTireMaterial:tireMaterial.isMeshPhysicalMaterial});
+window.__jrTireMarkDebug=()=>({count:Array.from(tireLife).filter(v=>v>0).length,total:tireMarkTotal,surface:lastTireSurface,visible:tireMesh.visible,limit:MAX_TIRE_MARKS,transparent:tireMaterial.transparent,geometry:'raised-tread-contact-patch',physicalMaterial:tireMaterial.isMeshPhysicalMaterial,glossy:tireSurfaceLooks[lastTireSurface]?.gloss>0.4});
 car.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
 
 /* showroom scene: the same detailed vehicle is previewed separately, so garage UI never touches race performance */
@@ -2071,7 +2153,7 @@ function step(dt,realDt=dt){
   cam.lookAt(s.x+fx*6,s.y+1.4,s.z+fz*6);
   for(const l of lands){
     const active=l.z>s.z-70&&l.z<s.z+210,near=Math.abs(l.z-s.z)<=78;
-    l.m.visible=active&&near;l.far.visible=active&&!near;
+    l.m.visible=active;l.far.visible=false;
   }
   for(const g of chunks){
     g.visible=g.userData.z>s.z-120&&g.userData.z<s.z+300;
